@@ -12,6 +12,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -80,7 +81,8 @@ public class TaskRuleMonitor {
             connection.setReadOnly(true);
             for (Map<String, Object> rule : rules) {
                 try {
-                    double current = scalar(connection, (String) rule.get("sql_text"));
+                    LocalDate metricDate = LocalDate.now();
+                    double current = scalar(connection, resolveDateTokens((String) rule.get("sql_text"), metricDate));
                     String kind = (String) rule.get("rule_kind");
                     boolean triggered;
                     String details;
@@ -88,7 +90,7 @@ public class TaskRuleMonitor {
                         triggered = current > 0;
                         details = "SQL 监控值=" + current + "，预期为 0";
                     } else {
-                        double baseline = scalar(connection, (String) rule.get("baseline_sql"));
+                        double baseline = scalar(connection, resolveDateTokens((String) rule.get("baseline_sql"), metricDate));
                         double change = baseline == 0 ? (current == 0 ? 0 : 100) : Math.abs((current - baseline) / baseline * 100);
                         double threshold = ((Number) rule.get("threshold_percent")).doubleValue();
                         triggered = change > threshold;
@@ -114,6 +116,13 @@ public class TaskRuleMonitor {
                 return Double.parseDouble(result.getObject(1).toString());
             }
         }
+    }
+
+    private String resolveDateTokens(String sql, LocalDate date) {
+        if (sql == null) return null;
+        return sql.replace("${current_date}", date.toString())
+                .replace("${previous_date}", date.minusDays(1).toString())
+                .replace("${year_ago_date}", date.minusYears(1).toString());
     }
 
     private void alert(String taskName, String source, Long sourceId, int userId, String message) {
