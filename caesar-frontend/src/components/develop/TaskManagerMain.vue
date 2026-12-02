@@ -76,6 +76,7 @@
                                         <span>{{ ele.version }}</span><span class="version-option-meta">{{ ele.isOnline === 1 ? '当前版本' : ele.isReleased === 1 ? '已发布' : '草稿' }}</span>
                                     </el-option>
                                 </el-select>
+                                <el-button size="mini" plain icon="el-icon-sort" :disabled="!item.taskVersions || item.taskVersions.length < 2" @click="openVersionCompare(item)">版本比对</el-button>
                             </span>
 
                             <span class="main-code-editor-menu-right">
@@ -368,6 +369,20 @@
             </el-tab-pane>
 
         </el-tabs>
+        <el-dialog title="版本比对" :visible.sync="versionCompareVisible" width="94%" top="3vh" custom-class="task-version-compare-dialog" append-to-body>
+            <div class="version-compare-content" v-if="versionCompareTask">
+                <div class="version-compare-selectors">
+                    <el-form inline size="small" class="version-compare-form">
+                        <el-form-item label="基准版本"><el-select v-model="compareOldVersion" @change="loadVersionCompare"><el-option v-for="version in versionCompareTask.taskVersions" :key="'old-' + version.version" :label="'版本 ' + version.version" :value="version.version" :disabled="String(version.version) === String(compareNewVersion)" /></el-select></el-form-item>
+                        <i class="el-icon-right compare-direction"></i>
+                        <el-form-item label="对比版本"><el-select v-model="compareNewVersion" @change="loadVersionCompare"><el-option v-for="version in versionCompareTask.taskVersions" :key="'new-' + version.version" :label="'版本 ' + version.version" :value="version.version" :disabled="String(version.version) === String(compareOldVersion)" /></el-select></el-form-item>
+                    </el-form>
+                    <span class="version-compare-task">{{ versionCompareTask.taskInfo.taskName }}</span>
+                </div>
+                <code-compare v-if="compareOldCode !== null && compareNewCode !== null" :key="compareOldVersion + '-' + compareNewVersion" :old-value="compareOldCode" :new-value="compareNewCode" :old-version="compareOldVersion" :new-version="compareNewVersion" old-label="基准版本" new-label="对比版本" language="sql" class="task-version-diff" />
+                <el-empty v-else description="正在加载版本代码" :image-size="64" />
+            </div>
+        </el-dialog>
     </div>
 </template>
 
@@ -378,13 +393,15 @@ import moment from 'moment-timezone';
 import { MessageBox, Message } from 'element-ui';
 import MonacoEditor from '../../common/MonacoEditor.vue';
 import TaskWorkbenchPanel from './TaskWorkbenchPanel.vue';
+import CodeCompare from '../../common/CodeCompare.vue';
 
 export default {
     name: 'TaskManagerMain',
     components: {
         CodeEditor,
         MonacoEditor,
-        TaskWorkbenchPanel
+        TaskWorkbenchPanel,
+        CodeCompare
     },
     data() {
         return {
@@ -408,6 +425,12 @@ export default {
             editableTabs: [],
             tabIndex: 1,
             currentSelectedTab: {},
+            versionCompareVisible: false,
+            versionCompareTask: null,
+            compareOldVersion: null,
+            compareNewVersion: null,
+            compareOldCode: null,
+            compareNewCode: null,
             environment: '',
             dialogVisible: false,
             form: {
@@ -807,6 +830,35 @@ export default {
             currentTab.dataDevelop.codeArea = selectedVersionData.taskScript;
             currentTab.defaultVersion = selectedVersionData.version;
             currentTab.taskInfo = selectedVersionData;
+        },
+        openVersionCompare(item) {
+            const versions = (item.taskVersions || []).slice().sort((a, b) => Number(a.version) - Number(b.version));
+            if (versions.length < 2) return this.$message.info('至少需要两个已保存版本才能进行比对');
+            const selectedIndex = versions.findIndex(version => Number(version.version) === Number(item.defaultVersion));
+            const rightIndex = selectedIndex >= 0 ? selectedIndex : versions.length - 1;
+            const leftIndex = rightIndex > 0 ? rightIndex - 1 : 0;
+            this.versionCompareTask = item;
+            this.compareOldVersion = versions[leftIndex].version;
+            this.compareNewVersion = versions[rightIndex].version;
+            this.compareOldCode = null;
+            this.compareNewCode = null;
+            this.versionCompareVisible = true;
+            this.loadVersionCompare();
+        },
+        loadVersionCompare() {
+            this.compareOldCode = null;
+            this.compareNewCode = null;
+            if (!this.versionCompareTask || this.compareOldVersion == null || this.compareNewVersion == null) return;
+            if (String(this.compareOldVersion) === String(this.compareNewVersion)) {
+                this.$message.warning('请选择两个不同版本');
+                return;
+            }
+            const versions = this.versionCompareTask.taskVersions || [];
+            const oldVersion = versions.find(version => String(version.version) === String(this.compareOldVersion));
+            const newVersion = versions.find(version => String(version.version) === String(this.compareNewVersion));
+            if (!oldVersion || !newVersion) return this.$message.error('版本信息不存在，请刷新任务后重试');
+            this.compareOldCode = oldVersion.taskScript || '';
+            this.compareNewCode = newVersion.taskScript || '';
         },
         changeTextarea(code) {
             const currentTab = this.editableTabs.find(tab => tab.name === this.editableTabsValue);
@@ -1381,4 +1433,6 @@ export default {
 .realtime-toolbar { min-height: 44px; }
 .realtime-status { padding: 7px 14px; color: #475569; background: #eff6ff; border-bottom: 1px solid #dbeafe; font-size: 12px; }
 .realtime-config-page { min-height: 420px; padding: 18px 20px; background: transparent; }
+.version-compare-content{height:78vh;min-height:420px;display:flex;flex-direction:column;gap:12px}.version-compare-selectors{min-height:54px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:8px 14px;background:#f8fafc;border:1px solid #e5eaf1;border-radius:7px}.version-compare-form{margin:0}.version-compare-form .el-form-item{margin:0 8px 0 0}.version-compare-form .el-select{width:140px}.compare-direction{color:#94a3b8;margin:0 10px}.version-compare-task{color:#7c8ba1;font-size:12px}.task-version-diff{flex:1;min-height:0}
+@media(max-width:760px){.version-compare-content{height:75vh}.version-compare-selectors{align-items:flex-start;flex-direction:column}.version-compare-form{display:flex;flex-wrap:wrap}}
 </style>
