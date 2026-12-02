@@ -83,17 +83,15 @@
     </el-card>
 
     <!-- 审核对话框 -->
-    <el-dialog title="代码审核" :visible.sync="reviewDialogVisible" width="85%" @close="resetReviewForm">
-      <el-row style="margin-bottom: 5px;">
-        <el-col :span="13"><span>Version(旧): {{ lastVersion }}</span></el-col>
-        <el-col :span="11"><span>Version(新): {{ currentVersion }}</span></el-col>
-      </el-row>
-      <CodeCompare :oldValue="oldCode" :newValue="newCode" :isReadOnly="true" style="margin-bottom: 30px;"/>
-      <el-form ref="reviewForm" :model="reviewForm" label-width="80px">
-        <el-form-item label="审核建议" prop="auditMessage">
-          <el-input type="textarea" v-model="reviewForm.auditMessage"></el-input>
-        </el-form-item>
-      </el-form>
+    <el-dialog title="代码审核" :visible.sync="reviewDialogVisible" width="94%" top="3vh" custom-class="review-dialog" @close="resetReviewForm">
+      <div class="review-content">
+        <CodeCompare :old-value="oldCode" :new-value="newCode" :old-version="lastVersion" :new-version="currentVersion" old-label="提交前" new-label="待审核" language="sql" class="review-diff" />
+        <el-form ref="reviewForm" :model="reviewForm" label-width="84px" class="review-form">
+          <el-form-item label="审核建议" prop="auditMessage">
+            <el-input type="textarea" :rows="3" resize="vertical" placeholder="记录本次审核意见" v-model="reviewForm.auditMessage"></el-input>
+          </el-form-item>
+        </el-form>
+      </div>
       <span slot="footer" class="dialog-footer">
         <el-button @click="reviewDialogVisible = false">取消</el-button>
         <el-button type="success" @click="submitReview(1)">通过</el-button>
@@ -326,4 +324,6 @@ export default {
 .clearfix:after {
   clear: both;
 }
+.review-content{height:min(76vh,900px);min-height:460px;display:flex;flex-direction:column;gap:16px}.review-diff{flex:1;min-height:0}.review-form{flex:0 0 auto}.review-form ::v-deep .el-form-item{margin-bottom:0}.review-form ::v-deep .el-form-item__content{line-height:1.4}.dialog-footer{display:flex;justify-content:flex-end;gap:10px}.dialog-footer .el-button{margin-left:0}
+@media(max-width:800px){.review-content{height:74vh;min-height:360px;gap:10px}.review-dialog{width:98%!important}.review-form ::v-deep .el-form-item__label{width:70px!important}.review-form ::v-deep .el-form-item__content{margin-left:70px!important}}
 </style>

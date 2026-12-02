@@ -1250,10 +1250,13 @@ export default {
     box-sizing: border-box;
 }
 .task-manager-main > .el-tabs { height: 100%; display: flex; flex-direction: column; }
+.task-manager-main > .el-tabs ::v-deep > .el-tabs__header { margin-bottom: 0; }
 .task-manager-main > .el-tabs ::v-deep > .el-tabs__content { flex: 1; min-height: 0; overflow: auto; }
 .task-manager-main > .el-tabs ::v-deep > .el-tabs__content > .el-tab-pane { min-height: 100%; }
-.indented-tab { min-height: 100%; }
-.indented-tab ::v-deep > .el-tabs__content { min-height: 0; }
+.task-manager-main > .el-tabs ::v-deep > .el-tabs__content > .el-tab-pane > .el-tabs { width: 100%; }
+.indented-tab { width: 100%; min-height: 100%; }
+.indented-tab ::v-deep > .el-tabs__header { margin-bottom: 0; }
+.indented-tab ::v-deep > .el-tabs__content { min-height: 0; padding-top: 0; box-sizing: border-box; }
 
 .main-code-editor-menu {
     display: flex;
@@ -1371,7 +1374,10 @@ export default {
 
 .realtime-workbench { width: 100%; }
 .realtime-tabs { width: 100%; min-height: 100%; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.realtime-tabs ::v-deep > .el-tabs__content, .realtime-tabs ::v-deep > .el-tabs__content > .el-tab-pane, .realtime-tabs .indented-tab { width: 100%; box-sizing: border-box; }
 .realtime-tabs::v-deep .el-tabs__header { margin-bottom: 0; }
+.realtime-tabs ::v-deep > .el-tabs__content { padding-top: 0; }
+.realtime-tabs .indented-tab ::v-deep > .el-tabs__content { padding-top: 0; }
 .realtime-toolbar { min-height: 44px; }
 .realtime-status { padding: 7px 14px; color: #475569; background: #eff6ff; border-bottom: 1px solid #dbeafe; font-size: 12px; }
 .realtime-config-page { min-height: 420px; padding: 18px 20px; background: transparent; }
