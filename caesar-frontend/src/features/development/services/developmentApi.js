@@ -6,6 +6,7 @@ export const developmentApi = {
   getEngines() { return http.get('/develop/getEngines'); },
   getDatabases() { return http.get('/develop/getDbs'); },
   getParameters() { return http.get('/develop/getParams'); },
+  getRealtimeConfigOptions() { return http.get('/develop/getRealtimeConfigOptions'); },
   addTask(payload) { return http.post('/develop/addTask', payload); },
   deleteTask(params) { return http.post('/develop/deleteTask', null, { params }); },
   getCurrentTaskInfo(taskName) { return http.get('/develop/getCurrentTaskInfo', { params: { taskName } }); },

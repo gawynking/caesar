@@ -353,14 +353,23 @@ public class TextEngine implements Engine {
                     Map<String, String> flinkParams = new HashMap<>();
                     flinkParams.put("sqlFile", environment == EnvironmentEnum.TEST ? testSqlFile : prodSqlFile);
                     String flinkScript = CodeUtils.dosToUnix(ShellTemplateProcessorUtils.processTemplate(flinkShellTemplate, flinkParams));
+                    StringBuilder flinkConfigPrefix = new StringBuilder();
+                    for (Map.Entry<String, String> entry : engineParams.entrySet()) {
+                        String key = entry.getKey();
+                        String value = entry.getValue();
+                        if (StringUtils.isEmpty(key) || key.startsWith("caesar.") || StringUtils.isEmpty(value)) continue;
+                        flinkConfigPrefix.append("SET ").append(key.trim()).append(" = ")
+                                .append(value.trim()).append(";\n");
+                    }
+                    String flinkSql = flinkConfigPrefix.append(code).toString();
                     if (environment == EnvironmentEnum.TEST) {
-                        FileUtils.writeToFile(testSqlFile, code);
+                        FileUtils.writeToFile(testSqlFile, flinkSql);
                         FileUtils.writeToFile(testShellFile, flinkScript);
                         FileDistributorUtils.distributeFile(testSqlFile, this.schedulerCluster, testSqlFile);
                         FileDistributorUtils.distributeFile(testShellFile, this.schedulerCluster, testShellFile);
                         scriptInfo.setTestScript(flinkScript);
                     } else if (environment == EnvironmentEnum.PRODUCTION) {
-                        FileUtils.writeToFile(prodSqlFile, code);
+                        FileUtils.writeToFile(prodSqlFile, flinkSql);
                         FileUtils.writeToFile(prodShellFile, flinkScript);
                         FileDistributorUtils.distributeFile(prodSqlFile, this.schedulerCluster, prodSqlFile);
                         FileDistributorUtils.distributeFile(prodShellFile, this.schedulerCluster, prodShellFile);

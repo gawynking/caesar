@@ -53,13 +53,7 @@
                             />
                         </el-tab-pane>
                         <el-tab-pane label="实时配置" name="realtime-config">
-                            <div class="schedule-config realtime-config-page">
-                                <header class="schedule-page-header"><div class="schedule-title"><span class="schedule-title-icon"><i class="el-icon-setting"></i></span><div><h3>实时配置</h3><p>配置随当前代码版本保存；Source 与 Sink 的连接器定义在 SQL 中</p></div></div><el-button size="small" type="primary" :disabled="!realtimeTask || !realtimeHasChanges" :loading="realtimeBusy" @click="saveRealtimeVersion">保存版本</el-button></header>
-                                <el-form label-width="140px" :model="realtimeConfig" size="small" class="form-layout">
-                                    <section class="schedule-section"><div class="schedule-section-heading"><span class="section-index">01</span><div><h4>运行资源</h4><p>流任务并行度与检查点</p></div></div><el-row :gutter="20"><el-col :span="12"><el-form-item label="运行模式"><el-input value="流式运行" disabled /></el-form-item></el-col><el-col :span="12"><el-form-item label="并行度"><el-input-number v-model="realtimeConfig.parallelism" :min="1" :max="128" controls-position="right" style="width:100%" @change="applyRealtimeConfig" /></el-form-item></el-col><el-col :span="12"><el-form-item label="Checkpoint (秒)"><el-input-number v-model="realtimeConfig.checkpointInterval" :min="10" :max="3600" controls-position="right" style="width:100%" @change="applyRealtimeConfig" /></el-form-item></el-col></el-row></section>
-                                    <section class="schedule-section"><div class="schedule-section-heading"><span class="section-index">02</span><div><h4>失败恢复</h4><p>重启策略写入当前脚本的引擎参数</p></div></div><el-row :gutter="20"><el-col :span="12"><el-form-item label="失败策略"><el-select v-model="realtimeConfig.restartStrategy" style="width:100%" @change="applyRealtimeConfig"><el-option label="固定间隔重启" value="fixed-delay" /><el-option label="失败后暂停" value="none" /></el-select></el-form-item></el-col></el-row></section>
-                                </el-form>
-                            </div>
+                            <realtime-config-panel v-model="realtimeCode" :task="realtimeTask" :busy="realtimeBusy" :has-changes="realtimeHasChanges" @save="saveRealtimeVersion" />
                         </el-tab-pane>
                         <el-tab-pane label="测试用例" name="realtime-cases"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-cases' && realtimeTask" mode="cases" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
                         <el-tab-pane label="任务运维" name="realtime-runs"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-runs' && realtimeTask" mode="runs" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
@@ -140,7 +134,7 @@ import TaskVersionCompareDialog from './TaskVersionCompareDialog.vue';
 import TaskWorkbenchPanel from './TaskWorkbenchPanel.vue';
 import TaskSchedulePanel from './TaskSchedulePanel.vue';
 import { developmentApi, reviewApi } from '../services/developmentApi';
-import { parseRealtimeConfig, applyRealtimeConfig } from '../domain/realtimeConfig';
+import RealtimeConfigPanel from './RealtimeConfigPanel.vue';
 import { createOfflineTaskTab } from '../domain/taskWorkspace';
 
 export default {
@@ -151,6 +145,7 @@ export default {
         TaskVersionCompareDialog,
         TaskWorkbenchPanel,
         TaskSchedulePanel,
+        RealtimeConfigPanel,
     },
     data() {
         return {
@@ -170,7 +165,6 @@ export default {
             realtimeCompareVisible: false,
             realtimePublishDialog: false,
             realtimePublishReason: '',
-            realtimeConfig: { checkpointInterval: null, parallelism: null, restartStrategy: '' },
             editableTabsValue: '',
             editableTabs: [],
             versionCompareVisible: false,
@@ -264,10 +258,7 @@ export default {
             this.syncRealtimeConfig();
         },
         syncRealtimeConfig() {
-            this.realtimeConfig = parseRealtimeConfig(this.realtimeCode);
-        },
-        applyRealtimeConfig() {
-            this.realtimeCode = applyRealtimeConfig(this.realtimeCode, this.realtimeConfig);
+            // The configuration panel derives its controls from the active task script.
         },
         async selectRealtimeVersion(version) {
             if (this.realtimeHasChanges) {
@@ -594,7 +585,6 @@ export default {
 .realtime-tabs::v-deep .el-tabs__header { margin-bottom: 0; }
 .realtime-tabs ::v-deep > .el-tabs__content { padding-top: 0; }
 .realtime-tabs .indented-tab ::v-deep > .el-tabs__content { padding-top: 0; }
-.realtime-config-page { min-height: 420px; padding: 18px 20px; background: transparent; }
 .task-manager-main,.task-manager-main > .el-tabs,.realtime-workbench,.realtime-tabs,.indented-tab{min-height:0;height:100%}
 .realtime-tabs{display:flex;flex-direction:column}
 .indented-tab{display:flex;flex-direction:column}

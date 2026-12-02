@@ -18,6 +18,7 @@ import com.caesar.entity.vo.response.MenuDbs;
 import com.caesar.entity.vo.response.ScheduleInfoVo;
 import com.caesar.entity.vo.response.TaskExecutionLogVo;
 import com.caesar.enums.EngineEnum;
+import com.caesar.constant.EngineConfig;
 import com.caesar.model.JsonResponse;
 import com.caesar.model.MenuModel;
 import com.caesar.model.MenuNode;
@@ -34,6 +35,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
+import java.util.Map;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.logging.Logger;
 
@@ -43,6 +46,29 @@ import java.util.logging.Logger;
 public class DevelopCenterController {
 
     private static final Logger logger = Logger.getLogger(DevelopCenterController.class.getName());
+
+    @GetMapping("/getRealtimeConfigOptions")
+    public JsonResponse<Map<String, Object>> getRealtimeConfigOptions() {
+        Map<String, Object> result = new LinkedHashMap<>();
+        Map<String, ?> flink = EngineConfig.getMap("flink");
+        Object configuredClusters = flink == null ? null : flink.get("clusters");
+        List<Map<String, Object>> clusters = new ArrayList<>();
+        if (configuredClusters instanceof List) {
+            for (Object configured : (List<?>) configuredClusters) {
+                if (!(configured instanceof Map)) continue;
+                Map<?, ?> cluster = (Map<?, ?>) configured;
+                Map<String, Object> publicCluster = new LinkedHashMap<>();
+                for (String key : java.util.Arrays.asList("id", "name", "target", "address", "port")) {
+                    if (cluster.get(key) != null) publicCluster.put(key, cluster.get(key));
+                }
+                if (publicCluster.containsKey("id") && publicCluster.containsKey("name")) clusters.add(publicCluster);
+            }
+        }
+        result.put("clusters", clusters);
+        result.put("stateBackends", java.util.Arrays.asList("hashmap", "rocksdb"));
+        result.put("checkpointModes", java.util.Arrays.asList("EXACTLY_ONCE", "AT_LEAST_ONCE"));
+        return JsonResponse.success(result);
+    }
 
 
     @Autowired

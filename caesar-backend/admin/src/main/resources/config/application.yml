@@ -41,6 +41,17 @@ schedule:
 engine:
   max-parallel-number: 16
 
+  ## Flink 集群清单由服务端返回到实时配置页。未配置时任务使用执行节点默认集群。
+  flink:
+    clusters: []
+    # 示例（按实际环境配置；不要将密码放入该清单）：
+    # clusters:
+    #   - id: flink-prod
+    #     name: Flink 生产集群
+    #     target: remote
+    #     address: flink-rest.example.internal
+    #     port: 8081
+
   text:
     file-system: file
     code-dir: ${CAESAR_CODE_DIR:/tmp/caesar-runtime}
