@@ -1,26 +1,18 @@
 <template>
   <div class="schedule-page" v-loading="loading">
-    <header class="schedule-page-header">
-      <div class="schedule-heading">
-        <span class="schedule-heading-icon"><i class="el-icon-time"></i></span>
-        <div>
-          <div class="schedule-heading-title"><h2>调度配置</h2><span class="scheduler-badge"><i class="el-icon-connection"></i> DolphinScheduler</span></div>
-          <p>{{ task.taskInfo.taskName }}<span class="heading-separator">·</span>离线任务调度</p>
-        </div>
+    <div class="schedule-toolbar">
+      <div class="schedule-context-strip">
+        <div class="context-item"><span class="context-label">调度项目</span><strong>{{ task.scheduleConfig.project || '加载中' }}</strong></div>
+        <span class="context-divider"></span>
+        <div class="context-item"><span class="context-label">流程模式</span><strong>{{ scheduleLevelLabel }}</strong></div>
+        <span class="context-divider"></span>
+        <div class="context-item"><span class="context-label">Dolphin 节点</span><strong>{{ scheduleName }}</strong></div>
+        <div class="context-state" :class="{ 'is-online': selectedSchedule && isOnline(selectedSchedule) }"><i :class="selectedSchedule && isOnline(selectedSchedule) ? 'el-icon-circle-check' : 'el-icon-edit-outline'"></i>{{ selectedSchedule && isOnline(selectedSchedule) ? '在线调度' : selectedSchedule ? '离线配置' : '待保存' }}</div>
       </div>
       <div class="schedule-actions">
         <el-button size="small" :disabled="saving" @click="resetConfig">重置</el-button>
         <el-button size="small" type="primary" :loading="saving" :disabled="isSelectedOnline" @click="saveSchedule">保存调度配置</el-button>
       </div>
-    </header>
-
-    <div class="schedule-context-strip">
-      <div class="context-item"><span class="context-label">调度项目</span><strong>{{ task.scheduleConfig.project || '加载中' }}</strong></div>
-      <span class="context-divider"></span>
-      <div class="context-item"><span class="context-label">流程模式</span><strong>{{ scheduleLevelLabel }}</strong></div>
-      <span class="context-divider"></span>
-      <div class="context-item"><span class="context-label">Dolphin 节点</span><strong>{{ scheduleName }}</strong></div>
-      <div class="context-state" :class="{ 'is-online': selectedSchedule && isOnline(selectedSchedule) }"><i :class="selectedSchedule && isOnline(selectedSchedule) ? 'el-icon-circle-check' : 'el-icon-edit-outline'"></i>{{ selectedSchedule && isOnline(selectedSchedule) ? '在线调度' : selectedSchedule ? '离线配置' : '待保存' }}</div>
     </div>
 
     <div class="schedule-content-grid">
@@ -337,20 +329,13 @@ export default {
 </script>
 
 <style scoped>
-.schedule-page{width:100%;height:100%;min-height:0;overflow:auto;padding:22px 26px 30px;background:transparent;color:#1e293b}
-.schedule-page-header{display:flex;align-items:center;justify-content:space-between;gap:20px;margin-bottom:18px;padding:0 0 18px;border-bottom:1px solid #e2e8f0}
-.schedule-heading{display:flex;align-items:center;gap:13px;min-width:0}
-.schedule-heading-icon{display:grid;place-items:center;width:42px;height:42px;flex:none;color:#2563eb;background:#eff6ff;border-radius:10px;font-size:20px}
-.schedule-heading-title{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.schedule-heading h2{margin:0;color:#172033;font-size:19px;font-weight:700}
-.schedule-heading p{margin:5px 0 0;color:#94a3b8;font-size:12px;overflow-wrap:anywhere}
-.heading-separator{margin:0 7px;color:#cbd5e1}
-.scheduler-badge{display:inline-flex;align-items:center;gap:5px;padding:4px 8px;color:#2563eb;background:#eff6ff;border:1px solid #dbeafe;border-radius:5px;font-size:11px;font-weight:600}
+.schedule-page{width:100%;height:100%;min-height:0;overflow:auto;padding:12px 22px 26px;background:transparent;color:#1e293b}
+.schedule-toolbar{display:flex;align-items:center;justify-content:space-between;gap:18px;min-height:60px;margin-bottom:14px;padding:8px 12px 8px 16px;background:#fff;border:1px solid #e5eaf2;border-radius:7px}
 .schedule-actions{display:flex;gap:8px;flex:none}.schedule-actions .el-button+.el-button{margin-left:0}
-.schedule-context-strip{display:flex;align-items:center;gap:22px;min-height:70px;margin-bottom:16px;padding:12px 18px;background:#fff;border:1px solid #e5eaf2;border-radius:8px}
+.schedule-context-strip{display:flex;align-items:center;gap:18px;min-width:0;flex:1}
 .context-item{display:flex;flex-direction:column;gap:5px;min-width:0}.context-label{color:#94a3b8;font-size:11px}.context-item strong{max-width:330px;overflow:hidden;color:#334155;font-size:13px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
 .context-divider{width:1px;height:32px;background:#e8edf4}.context-state{display:flex;align-items:center;gap:6px;margin-left:auto;color:#64748b;font-size:12px;white-space:nowrap}.context-state.is-online{color:#16a34a}
-.schedule-content-grid{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(360px,.8fr);gap:16px;align-items:start}
+.schedule-content-grid{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(340px,.75fr);gap:14px;align-items:start}
 .schedule-card{min-width:0;padding:18px 20px;background:#fff;border:1px solid #e5eaf2;border-radius:8px}
 .card-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}.card-heading h3{margin:0;color:#1e293b;font-size:15px;font-weight:700}.card-heading p{margin:5px 0 0;color:#94a3b8;font-size:12px;line-height:1.5}.card-step{display:grid;place-items:center;width:26px;height:26px;flex:none;color:#2563eb;background:#eff6ff;border-radius:7px;font-size:11px;font-weight:700}
 .schedule-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}.schedule-form ::v-deep .el-form-item{margin-bottom:15px}.schedule-form ::v-deep .el-form-item__label{padding:0 0 6px;color:#475569;font-size:12px;line-height:1.4}.full-width{width:100%}.field-help{display:block;margin-top:5px;color:#a0acbc;font-size:11px;line-height:1.4}.project-period{float:right;color:#94a3b8;font-size:11px}
@@ -359,5 +344,5 @@ export default {
 .dependency-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:145px;color:#94a3b8;border:1px dashed #dbe3ed;border-radius:6px;background:#fbfcfe}.dependency-empty i{font-size:22px;color:#a7b5c8}.dependency-empty strong{color:#64748b;font-size:12px}.dependency-empty span{font-size:11px}.dependency-list{display:flex;flex-direction:column;max-height:300px;overflow:auto;border:1px solid #edf1f6;border-radius:6px}.dependency-row{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 10px;border-bottom:1px solid #edf1f6}.dependency-row:last-child{border-bottom:0}.dependency-row .el-button{padding:5px;color:#94a3b8}.dependency-footer{display:flex;align-items:flex-start;gap:6px;margin-top:12px;color:#9aa7b7;font-size:10px;line-height:1.5}.dependency-footer i{flex:none;color:#94a3b8}
 .schedule-list-card{grid-column:1/-1}.schedule-list-heading{align-items:center;margin-bottom:12px}.schedule-name-cell{display:flex;align-items:center;gap:9px;min-width:0}.schedule-name-mark{width:7px;height:7px;flex:none;background:#3b82f6;border-radius:50%}.schedule-name-cell>div{display:flex;flex-direction:column;gap:3px;min-width:0}.schedule-name-cell strong{overflow:hidden;color:#334155;font-size:12px;text-overflow:ellipsis;white-space:nowrap}.schedule-name-cell small{overflow:hidden;color:#94a3b8;font-size:10px;text-overflow:ellipsis;white-space:nowrap}.schedule-table{width:100%}.schedule-table ::v-deep th{background:#f8fafc;color:#64748b;font-size:11px}.schedule-table ::v-deep td{padding:9px 0}.schedule-table ::v-deep .el-button--text{padding:5px 6px}.delete-action{color:#ef4444}.schedule-list-card ::v-deep .el-empty{padding:10px 0}.schedule-list-card ::v-deep .el-empty__description p{color:#94a3b8;font-size:12px}
 @media(max-width:1100px){.schedule-content-grid{grid-template-columns:minmax(0,1fr)}.schedule-list-card{grid-column:auto}.dependency-card{min-height:0}}
-@media(max-width:700px){.schedule-page{padding:14px 12px 22px}.schedule-page-header{align-items:flex-start;flex-direction:column}.schedule-actions{align-self:flex-end}.schedule-context-strip{align-items:flex-start;flex-wrap:wrap;gap:12px}.context-divider{display:none}.context-state{margin-left:0}.schedule-form-grid{grid-template-columns:1fr}.schedule-card{padding:15px}.schedule-list-card{overflow:auto}.schedule-table{min-width:700px}}
+@media(max-width:700px){.schedule-page{padding:8px 10px 18px}.schedule-toolbar{align-items:stretch;flex-direction:column;padding:12px}.schedule-context-strip{align-items:flex-start;flex-wrap:wrap;gap:10px}.context-divider{display:none}.context-state{margin-left:0}.schedule-actions{align-self:flex-end}.schedule-form-grid{grid-template-columns:1fr}.schedule-card{padding:15px}.schedule-list-card{overflow:auto}.schedule-table{min-width:700px}}
 </style>
