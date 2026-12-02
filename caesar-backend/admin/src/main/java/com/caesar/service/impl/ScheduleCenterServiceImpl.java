@@ -129,7 +129,14 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
         return new ScheduleBaseInfoVo(
                 "dolphin".equals(scheduleCategory)?1:2,
                 "workflow".equals(scheduleLevel)?1:2,
-                scheduleProjects
+                scheduleProjects,
+                scheduleProjects.get("day"),
+                "shell",
+                1,
+                3,
+                5,
+                "00:15:00",
+                "day"
         );
 
     }

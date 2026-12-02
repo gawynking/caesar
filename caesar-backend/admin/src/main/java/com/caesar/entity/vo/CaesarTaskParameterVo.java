@@ -6,5 +6,5 @@ import lombok.Data;
 public class CaesarTaskParameterVo {
     String paramName;
     String paramDesc;
-    String expression;
+    String paramExample;
 }

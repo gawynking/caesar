@@ -159,7 +159,7 @@ public class CodeReviewCenterController {
     }
 
 
-    @GetMapping("/submit")
+    @RequestMapping(value = "/submit", method = {RequestMethod.GET, RequestMethod.POST})
     public JsonResponse<String> review(
             @RequestParam int id,
             @RequestParam int taskId,

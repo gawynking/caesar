@@ -2,7 +2,7 @@ package com.caesar.mapper;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.caesar.entity.CaesarTask;
-import com.caesar.entity.vo.CaesarTaskParameterVo;
+import com.caesar.entity.CaesarTaskParameter;
 import com.caesar.entity.vo.CaesarTaskVo;
 import com.caesar.model.MenuModel;
 import org.apache.ibatis.annotations.*;
@@ -157,7 +157,7 @@ public interface TaskMapper extends BaseMapper<CaesarTask> {
     List<CaesarTaskVo> getTaskVersions(String taskName);
 
     @Select("select param_name,param_desc,expression from caesar_task_parameter")
-    List<CaesarTaskParameterVo> getParams();
+    List<CaesarTaskParameter> getParams();
 
     @Select("select * from caesar_task where task_name = #{taskName} and version = #{version}")
     CaesarTaskVo getCurrentTaskInfoWithVersion(String taskName, int version);

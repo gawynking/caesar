@@ -189,7 +189,7 @@ public class ScheduleCenterController {
     }
 
 
-    @GetMapping("/deleteTaskSchedule")
+    @RequestMapping(value = "/deleteTaskSchedule", method = {RequestMethod.GET, RequestMethod.POST})
     public JsonResponse<String> deleteTaskSchedule(@RequestParam String scheduleName){
         try {
 
@@ -234,7 +234,7 @@ public class ScheduleCenterController {
      *
      * @return
      */
-    @GetMapping("/releaseSchedule")
+    @RequestMapping(value = "/releaseSchedule", method = {RequestMethod.GET, RequestMethod.POST})
     public JsonResponse<Boolean> releaseSchedule(@RequestParam String scheduleName,@RequestParam Integer releaseState){
 
         if(releaseState == 1){

@@ -134,7 +134,7 @@ public class DevelopCenterController {
     }
 
 
-    @GetMapping("/deleteTask")
+    @RequestMapping(value = "/deleteTask", method = {RequestMethod.GET, RequestMethod.POST})
     public JsonResponse<String> deleteTask(@RequestParam(value = "taskName", required = false) String taskName) {
         try {
 

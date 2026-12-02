@@ -1,8 +1,8 @@
 // main.js 
 // 引入VUE依赖 
 import Vue from 'vue';
-import App from './App.vue';
-import router from './router';
+import App from './app/App.vue';
+import router from './app/router';
 
 // 引入element-ui依赖 
 import ElementUI from 'element-ui';
@@ -14,43 +14,9 @@ import './assets/global.css';
 // 引入vue-fragment依赖,解决左侧菜单栏折叠后文字不消失问题
 import Fragment from 'vue-fragment'
 
-// 处理后端请求
-import axios from 'axios';
+import { configureHttp } from './shared/api/http';
 
-// 请求拦截器
-axios.interceptors.request.use(
-  config => {
-    const token = sessionStorage.getItem('token');
-    if (token) {
-      config.headers['Authorization'] = `Bearer ${token}`;
-    }
-    return config;
-  },
-  error => {
-    return Promise.reject(error);
-  }
-);
-
-// 响应拦截器
-axios.interceptors.response.use(
-  response => {
-    return response;
-  },
-  error => {
-    if (error.response && error.response.status === 401) {
-      sessionStorage.removeItem('token');
-      sessionStorage.removeItem('loginUser');
-      if (router.currentRoute.name !== 'Login') {
-        router.replace({ name: 'Login' });
-      }
-    }
-    return Promise.reject(error);
-  }
-);
-
-axios.defaults.baseURL = process.env.VUE_APP_API_BASE_URL || '/caesar';
-axios.defaults.timeout = 30000;
-Vue.prototype.$axios = axios;
+configureHttp(router);
 
 Vue.config.productionTip = false;
 Vue.use(ElementUI);

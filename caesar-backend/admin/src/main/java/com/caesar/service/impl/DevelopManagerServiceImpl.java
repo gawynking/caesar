@@ -4,6 +4,7 @@ import com.alibaba.fastjson.JSONObject;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.caesar.config.TemplateMapping;
 import com.caesar.entity.CaesarTask;
+import com.caesar.entity.CaesarTaskParameter;
 import com.caesar.entity.dto.CaesarTaskDto;
 import com.caesar.entity.vo.CaesarTaskParameterVo;
 import com.caesar.entity.vo.CaesarTaskVo;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 import javax.annotation.Resource;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
 
@@ -211,7 +213,15 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
 
     @Override
     public List<CaesarTaskParameterVo> getParams() {
-        return taskMapper.getParams();
+        List<CaesarTaskParameterVo> response = new ArrayList<>();
+        for (CaesarTaskParameter parameter : taskMapper.getParams()) {
+            CaesarTaskParameterVo item = new CaesarTaskParameterVo();
+            item.setParamName(parameter.getParamName());
+            item.setParamDesc(parameter.getParamDesc());
+            item.setParamExample(TaskParameterExampleProvider.resolve(parameter.getExpression()));
+            response.add(item);
+        }
+        return response;
     }
 
     @Override
