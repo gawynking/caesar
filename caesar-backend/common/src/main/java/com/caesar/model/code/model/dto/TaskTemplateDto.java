@@ -9,6 +9,7 @@ public class TaskTemplateDto {
     String createTime;
     String groupName;
     String taskName;
+    String tableName;
     String engine;
 
 }

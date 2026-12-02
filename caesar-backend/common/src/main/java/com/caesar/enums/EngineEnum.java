@@ -22,6 +22,11 @@ public enum EngineEnum {
     REDIS(601,"Redis")
     ;
 
+    public boolean isSupportedForExecution() {
+        return this == HIVE || this == SPARK || this == FLINK || this == DORIS
+                || this == STARROCKS || this == MYSQL;
+    }
+
     private final int tag;
     private final String engine;
 

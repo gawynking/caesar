@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="system-page">
       <el-button type="primary" size="small" @click="showAddDialog">添加用户</el-button>
       <el-table
         :data="users"

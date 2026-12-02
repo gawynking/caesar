@@ -19,6 +19,7 @@ public class ExecutionResult<T> {
     }
 
     public ExecutionResult(T data) {
+        this.success = true;
         this.data = data;
     }
 

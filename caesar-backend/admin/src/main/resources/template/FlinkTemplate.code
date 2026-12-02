@@ -1,0 +1,52 @@
+### Meta ###################################################################################################
+### 任务描述
+  作   者: {{username}}
+  创建时间: {{create_time}}
+  任务属组: {{group_name}}
+  任务名称: {{task_name}}
+  执行引擎: {{engine}}
+  详细说明:
+
+### Part One ###############################################################################################
+### 参数配置
+## 系统参数
+set caesar.system_user = root;
+
+## 引擎参数
+set execution.mode = stream;
+set parallelism.default = 2;
+set execution.checkpointing.interval = 60s;
+set restart-strategy.type = fixed-delay;
+
+## 自定义UDF&参数
+
+### Part Two ###############################################################################################
+### Schema定义
+-- 在这里定义 Flink Source 和 Sink 表，填写实际连接器及连接参数。
+CREATE TABLE orders_source (
+    order_id STRING,
+    amount DECIMAL(18, 2),
+    ts TIMESTAMP(3),
+    WATERMARK FOR ts AS ts - INTERVAL '5' SECOND
+) WITH (
+    'connector' = 'kafka',
+    'topic' = 'orders',
+    'properties.bootstrap.servers' = 'localhost:9092',
+    'format' = 'json',
+    'scan.startup.mode' = 'latest-offset'
+);
+
+CREATE TABLE {{table_name}} (
+    window_start TIMESTAMP(3),
+    order_count BIGINT,
+    total_amount DECIMAL(18, 2)
+) WITH (
+    'connector' = 'print'
+);
+
+### Part Three #############################################################################################
+### ETL处理
+INSERT INTO {{table_name}}
+SELECT window_start, COUNT(*), SUM(amount)
+FROM TABLE(TUMBLE(TABLE orders_source, DESCRIPTOR(ts), INTERVAL '1' MINUTE))
+GROUP BY window_start, window_end;

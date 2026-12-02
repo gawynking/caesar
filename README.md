@@ -74,3 +74,23 @@
 -   发版日志记录与审计追踪
 -   环境隔离与版本可回溯
 -   支持发布后自动调度注册与生效
+
+## 四、本地开发与执行模式
+
+后端使用 Java 8+、Spring Boot 2.6、Maven；前端保持 Vue 2 + Element UI。先准备本地 MySQL：
+
+```bash
+mysql -uroot -pmysql -hlocalhost -P3306 < caesar-backend/admin/src/main/resources/caesar.sql
+mysql -uroot -pmysql -hlocalhost -P3306 caesar < caesar-backend/admin/src/main/resources/migration/20261202_realtime_task.sql
+mysql -uroot -pmysql -hlocalhost -P3306 caesar < caesar-backend/admin/src/main/resources/migration/20261202_task_workbench.sql
+mvn -o test
+cd caesar-frontend && npm install && npm run build
+```
+
+数据库连接、代码目录、Spark/Hive/Flink 路径支持环境变量覆盖：`CAESAR_DB_URL`、`CAESAR_DB_USERNAME`、`CAESAR_DB_PASSWORD`、`CAESAR_CODE_DIR`、`SPARK_HOME`、`HIVE_HOME`。生产环境应通过环境变量或外部配置注入凭据，不要将密码提交到仓库。
+
+任务工作台的测试用例、测试用户、DQC、SLA 和告警数据由上述迁移创建。SLA 每分钟检查上线任务的最近一次成功生产运行；按日调度的任务以当日应运行时间判断延迟。等待执行的本地任务按优先级排序。测试用例试运行和 DQC 监控 SQL 需配置独立的只读数据源 `CAESAR_DQC_JDBC_URL`、`CAESAR_DQC_JDBC_USER`、`CAESAR_DQC_JDBC_PASSWORD`；未配置时不会执行这些查询。SQL 规则要求结果为数值，结果大于 0 触发告警；同比和环比规则比较当前值与对比期值的绝对变化百分比。告警写入平台的告警事件表，可在任务页面确认。
+
+执行引擎入口包括 MySQL、Spark、Hive、Flink、Doris 和 StarRocks。Spark/Hive/MySQL/Doris/StarRocks 以批任务为主；Flink 使用 `execution.mode=stream` 的任务参数走 Flink SQL 客户端，实际提交命令由 `shell/flink.sh` 配置。未安装集群客户端时可以将对应 shell 脚本替换为本地模拟脚本进行回归验证。任务进程有退出码、双流日志、取消和 30 分钟超时保护。
+
+前端使用 `VUE_APP_API_BASE_URL` 覆盖 API 地址。Vue CLI 4 在 Node 22/OpenSSL 3 上通过构建脚本自动启用 legacy provider；升级 Vue CLI 或 webpack 后应移除该兼容参数并重新验证。

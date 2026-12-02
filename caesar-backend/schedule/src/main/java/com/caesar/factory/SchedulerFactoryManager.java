@@ -10,7 +10,7 @@ import java.util.Set;
 public class SchedulerFactoryManager {
 
 
-    private static final Map<String, SchedulerFactory> factoryMap = new HashMap<>();
+    private final Map<String, SchedulerFactory> factoryMap = new HashMap<>();
 
     public SchedulerFactoryManager(){
         this.register();
@@ -21,7 +21,10 @@ public class SchedulerFactoryManager {
     }
 
     public SchedulerFactory getEngineFactory(SchedulerEnum type) {
-        return factoryMap.get(type.getKey());
+        if (type == null) throw new IllegalArgumentException("Scheduler type must not be null");
+        SchedulerFactory factory = factoryMap.get(type.getKey());
+        if (factory == null) throw new IllegalArgumentException("Unsupported scheduler: " + type.getKey());
+        return factory;
     }
 
     public void register(){
@@ -31,7 +34,7 @@ public class SchedulerFactoryManager {
                 SchedulerFactory instance = (SchedulerFactory) factory.getDeclaredConstructor().newInstance();
                 this.registerFactory(instance.getSchedulerType(),instance);
             }catch (Exception e){
-                e.printStackTrace();
+                throw new IllegalStateException("Unable to register scheduler factory " + factory.getName(), e);
             }
         }
     }

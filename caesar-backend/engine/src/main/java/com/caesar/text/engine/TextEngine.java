@@ -328,7 +328,7 @@ public class TextEngine implements Engine {
                         prodScriptParams.put("appName",taskName+"."+curTime);
                         prodScriptParams.put("coreConf", sparkCoreConf.toString());
                         prodScriptParams.put("appConf", sparkAppConf.toString());
-                        prodScriptParams.put("sqlFile", testSqlFile);
+                        prodScriptParams.put("sqlFile", prodSqlFile);
                         prodScriptParams.put("customParams", customParamsBuffer.toString());
                         prodScriptParams.put("customArgs",customArgsBuffer.deleteCharAt(customArgsBuffer.length() - 1).toString());
 
@@ -338,18 +338,41 @@ public class TextEngine implements Engine {
 
                         // 生成SQL脚本
                         FileUtils.writeToFile(prodSqlFile, CodeUtils.dosToUnix(CodeUtils.addEngineParamsForSpark(code,sparkSqlConf.toString())));
-                        FileDistributorUtils.distributeFile(prodSqlFile,this.schedulerCluster,testSqlFile);
+                        FileDistributorUtils.distributeFile(prodSqlFile,this.schedulerCluster,prodSqlFile);
 
                         // 生成Shell脚本文件
                         FileUtils.writeToFile(prodShellFile, sparkShellScript);
                         FileDistributorUtils.distributeFile(prodShellFile,this.schedulerCluster,prodShellFile);
                     }
                     break;
+                case FLINK:
+                    String flinkShellTemplate = EngineConfig.getString("FLINK_SHELL");
+                    if (StringUtils.isEmpty(flinkShellTemplate)) {
+                        throw new IllegalStateException("Flink shell template is not configured");
+                    }
+                    Map<String, String> flinkParams = new HashMap<>();
+                    flinkParams.put("sqlFile", environment == EnvironmentEnum.TEST ? testSqlFile : prodSqlFile);
+                    String flinkScript = CodeUtils.dosToUnix(ShellTemplateProcessorUtils.processTemplate(flinkShellTemplate, flinkParams));
+                    if (environment == EnvironmentEnum.TEST) {
+                        FileUtils.writeToFile(testSqlFile, code);
+                        FileUtils.writeToFile(testShellFile, flinkScript);
+                        FileDistributorUtils.distributeFile(testSqlFile, this.schedulerCluster, testSqlFile);
+                        FileDistributorUtils.distributeFile(testShellFile, this.schedulerCluster, testShellFile);
+                        scriptInfo.setTestScript(flinkScript);
+                    } else if (environment == EnvironmentEnum.PRODUCTION) {
+                        FileUtils.writeToFile(prodSqlFile, code);
+                        FileUtils.writeToFile(prodShellFile, flinkScript);
+                        FileDistributorUtils.distributeFile(prodSqlFile, this.schedulerCluster, prodSqlFile);
+                        FileDistributorUtils.distributeFile(prodShellFile, this.schedulerCluster, prodShellFile);
+                        scriptInfo.setProdScript(flinkScript);
+                    }
+                    break;
                 case DORIS:
+                case STARROCKS:
                 case MYSQL:
                     Map<String ,String> connectionConfig = null;
                     String mysqlShellTemplate = null;
-                    if(engine == EngineEnum.DORIS){
+                    if(engine == EngineEnum.DORIS || engine == EngineEnum.STARROCKS){
                         mysqlShellTemplate = EngineConfig.getString("DORIS_SHELL");
                         connectionConfig = (Map)EngineConfig.getMap("environment").get("doris");
                     }else{

@@ -105,6 +105,9 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
             }else {
                 taskDto.setTaskType(Integer.valueOf(extendProperties.getInteger("task_type")));
             }
+            if (taskDto.getTaskType() == 2 && taskDto.getEngine() != EngineEnum.FLINK.getTag()) {
+                return false;
+            }
 
             // datasource ,taskScript
             TaskTemplateDto taskTemplateDto = new TaskTemplateDto();
@@ -120,6 +123,7 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
             taskTemplateDto.setUsername(username);
             taskTemplateDto.setCreateTime(createTime);
             taskTemplateDto.setTaskName(taskName);
+            taskTemplateDto.setTableName(taskNameParts.length > 1 ? taskNameParts[1] : taskName);
             taskTemplateDto.setEngine(engine);
             taskTemplateDto.setGroupName(groupName);
 

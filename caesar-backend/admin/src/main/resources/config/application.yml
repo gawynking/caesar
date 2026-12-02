@@ -8,10 +8,10 @@ spring:
   application:
     name: caesar
   datasource:
-    url: jdbc:mysql://localhost:3306/caesar?useUnicode=true&characterEncoding=UTF-8&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC
+    url: ${CAESAR_DB_URL:jdbc:mysql://localhost:3306/caesar?useUnicode=true&characterEncoding=UTF-8&useJDBCCompliantTimezoneShift=true&useLegacyDatetimeCode=false&serverTimezone=UTC}
     driver-class-name: com.mysql.cj.jdbc.Driver
-    username: root
-    password: mysql
+    username: ${CAESAR_DB_USERNAME:root}
+    password: ${CAESAR_DB_PASSWORD:mysql}
 
 
 
@@ -43,7 +43,7 @@ engine:
 
   text:
     file-system: file
-    code-dir: /Users/chavinking/test/caesar
+    code-dir: ${CAESAR_CODE_DIR:/tmp/caesar-runtime}
 
   environment:
     ## 调度集群
@@ -51,11 +51,11 @@ engine:
 
     ## Hive依赖
     hive:
-      home: /opt/hive
+      home: ${HIVE_HOME:/opt/hive}
 
     ## Spark依赖
     spark:
-      home: /opt/spark
+      home: ${SPARK_HOME:/opt/spark}
 
     ## Doris数据源信息
     doris:

@@ -1,10 +1,62 @@
-/* src/assets/global.css */
-html,
-body {
+/* Caesar UI foundation */
+:root {
+  --caesar-brand: #2563eb;
+  --caesar-brand-dark: #1d4ed8;
+  --caesar-navy: #0f172a;
+  --caesar-navy-soft: #172554;
+  --caesar-page: #f4f7fb;
+  --caesar-card: #ffffff;
+  --caesar-text: #172033;
+  --caesar-muted: #64748b;
+  --caesar-border: #e5eaf2;
+  --caesar-radius: 10px;
+  --caesar-shadow: 0 8px 24px rgba(15, 23, 42, .06);
+}
+
+html, body, #app {
   height: 100%;
   margin: 0;
   padding: 0;
 }
-*{
-  padding: 0;
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  color: var(--caesar-text);
+  background: var(--caesar-page);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
 }
+
+button, input, textarea, select { font-family: inherit; }
+.el-button { border-radius: 6px; }
+.el-button--primary { background-color: var(--caesar-brand); border-color: var(--caesar-brand); }
+.el-button--primary:hover, .el-button--primary:focus { background-color: var(--caesar-brand-dark); border-color: var(--caesar-brand-dark); }
+.el-input__inner, .el-textarea__inner, .el-select .el-input__inner { border-color: #dce3ee; border-radius: 6px; }
+.el-input__inner:focus, .el-textarea__inner:focus { border-color: var(--caesar-brand); }
+.el-dialog { border-radius: var(--caesar-radius); overflow: hidden; }
+.el-dialog__header { border-bottom: 1px solid var(--caesar-border); }
+.el-table { color: var(--caesar-text); }
+.el-table th { background: #f8fafc; color: #475569; font-weight: 600; }
+.el-card { border: 1px solid var(--caesar-border); border-radius: var(--caesar-radius); box-shadow: var(--caesar-shadow); }
+
+/* Shared workbench pages */
+.system-page { min-height: 100%; padding: 22px 24px 30px; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.system-page > .el-button:first-child { margin-bottom: 18px; }
+.system-page > .el-table, .system-page .el-table { border-radius: 8px; overflow: hidden; }
+.system-page .el-table::before { height: 0; }
+.system-page .el-table th { height: 46px; }
+.system-page .el-table td { height: 46px; }
+.system-page .el-table--striped .el-table__body tr.el-table__row--striped td { background: #fbfdff; }
+.system-page .el-tabs--card > .el-tabs__header { margin-bottom: 18px; }
+.system-page .el-tabs--card > .el-tabs__header .el-tabs__item { color: #64748b; border-color: var(--caesar-border); }
+.system-page .el-tabs--card > .el-tabs__header .el-tabs__item.is-active { color: var(--caesar-brand); font-weight: 600; }
+.system-page .box-card { margin-bottom: 18px !important; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.system-page .box-card .el-card__header { padding: 15px 18px; color: #334155; font-weight: 700; background: #fbfdff; border-bottom-color: var(--caesar-border); }
+.system-page .el-form--inline { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px 10px; }
+.system-page .el-form-item { margin-bottom: 16px; }
+.system-page .el-dialog__body { padding: 24px 28px 10px; }
+.system-page .el-dialog__footer { padding: 10px 28px 22px; }
+.system-page .el-empty { padding: 50px 0; }
+@media (max-width: 768px) { .system-page { padding: 14px 12px 20px; min-height: 100%; overflow-x: auto; } .system-page .el-table { min-width: 680px; } }

@@ -18,7 +18,8 @@ public class SchedulerUtils {
 
 
     public static SchedulerEnum getSchedulerEnum(){
-        String schedulerType = SchedulerConfig.getString(SchedulerConstant.SCHEDULER_TYPE).toLowerCase();
+        String configured = SchedulerConfig.getString(SchedulerConstant.SCHEDULER_TYPE);
+        String schedulerType = configured == null ? "dolphin" : configured.toLowerCase();
         return getSchedulerEnumFromString(schedulerType);
     }
 

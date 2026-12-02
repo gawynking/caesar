@@ -466,10 +466,15 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
     @Override
     public synchronized Boolean releaseScheduleByWorkflow(String scheduleName, Integer releaseState) {
 
+        if (StringUtils.isEmpty(scheduleName) || (releaseState == null || (releaseState != 0 && releaseState != 1))) {
+            return false;
+        }
+
         List<CaesarScheduleConfigInfoBo> allCaesarSystemSchedulerConfigs = scheduleConfigMapper.getAllCaesarSystemSchedulerConfigs();
 
         String scheduleCode = scheduleConfigMapper.getTaskScheduleCodeFromScheduleName(scheduleName);
         CaesarScheduleConfigInfoBo caesarSystemSchedulerConfig = scheduleConfigMapper.getCaesarSystemSchedulerConfigByScheduleCode(scheduleCode);
+        if (caesarSystemSchedulerConfig == null) return false;
 
         List<CaesarScheduleConfigInfoBo> allCaesarSystemSchedulerConfigByPeriod = new ArrayList<>();
         for(CaesarScheduleConfigInfoBo tmpCaesarSystemSchedulerConfig :allCaesarSystemSchedulerConfigs){
@@ -485,6 +490,10 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
             schedulerModel.setReleaseState(releaseState);
             ScheduleResponse scheduleResponse = schedulerFacade.deployTask(schedulerModel); // 执行同步
             if(scheduleResponse.getCode() == 200){
+                Boolean updated = releaseState == 1
+                        ? scheduleConfigMapper.onlineScheduleByWorkflow(scheduleName)
+                        : scheduleConfigMapper.offlineScheduleByWorkflow(scheduleName);
+                return Boolean.TRUE.equals(updated);
             } else {
                 logger.info(String.format("Caesar向外部调度系统同步调度[%s]失败.",caesarSystemSchedulerConfig.toString()));
                 return false;
@@ -494,7 +503,6 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
             return false;
         }
 
-        return true;
     }
 
 
@@ -506,7 +514,7 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
      */
     @Override
     public synchronized Boolean onlineScheduleByWorkflow(String scheduleName) {
-        return scheduleConfigMapper.onlineScheduleByWorkflow(scheduleName) && releaseScheduleByWorkflow(scheduleName,1);
+        return releaseScheduleByWorkflow(scheduleName, 1);
     }
 
 
@@ -518,12 +526,15 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
      */
     @Override
     public synchronized Boolean offlineScheduleByWorkflow(String scheduleName) {
-        return scheduleConfigMapper.offlineScheduleByWorkflow(scheduleName) && releaseScheduleByWorkflow(scheduleName,0);
+        return releaseScheduleByWorkflow(scheduleName, 0);
     }
 
 
     @Override
     public synchronized Boolean genTaskSchedule(GeneralScheduleInfoVo scheduleInfo) {
+
+        if (scheduleInfo == null || StringUtils.isEmpty(scheduleInfo.getTaskName())
+                || StringUtils.isEmpty(scheduleInfo.getScheduleName())) return false;
 
         logger.info(String.format("正在为任务%s创建调度,调度配置信息: %s",scheduleInfo.getTaskName(),scheduleInfo.toString()));
 
@@ -558,6 +569,8 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
             return true;
         }else{
             logger.info(String.format("调度%s部署失败",schedulerModel.toString()));
+            scheduleDependencyMapper.deleteByScheduleCode(scheduleCode);
+            scheduleConfigMapper.deleteByScheduleCode(scheduleCode);
         }
 
         return false;
@@ -567,6 +580,8 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
 
     @Override
     public synchronized Boolean updateTaskSchedule(GeneralScheduleInfoVo scheduleInfo) {
+
+        if (scheduleInfo == null || StringUtils.isEmpty(scheduleInfo.getScheduleName())) return false;
 
         logger.info(String.format("开始执行调度更新，任务: %s",scheduleInfo.toString()));
 
@@ -610,20 +625,20 @@ public class ScheduleCenterServiceImpl extends ServiceImpl<ScheduleConfigMapper,
     @Override
     public synchronized Boolean deleteTaskSchedule(String scheduleName) {
 
+        if (StringUtils.isEmpty(scheduleName)) return false;
+
         List<CaesarScheduleConfig> taskScheduleCodes = scheduleConfigMapper.getTaskScheduleCodesFromScheduleName(scheduleName);
         if(null == taskScheduleCodes || taskScheduleCodes.size() == 0){
             return true;
         }
-        for(CaesarScheduleConfig scheduleInfo :taskScheduleCodes){
-            scheduleDependencyMapper.deleteByScheduleCode(scheduleInfo.getScheduleCode());
-            scheduleConfigMapper.deleteByScheduleCode(scheduleInfo.getScheduleCode());
-        }
-
-
         SchedulerModel scheduleModel = CaesarScheduleUtils.getDeleteScheduleModel(scheduleName,taskScheduleCodes.get(0));
         ScheduleResponse scheduleResponse = schedulerFacade.deleteTask(scheduleModel);
 
         if(scheduleResponse.getCode() == 200){
+            for(CaesarScheduleConfig scheduleInfo :taskScheduleCodes){
+                scheduleDependencyMapper.deleteByScheduleCode(scheduleInfo.getScheduleCode());
+                scheduleConfigMapper.deleteByScheduleCode(scheduleInfo.getScheduleCode());
+            }
             return true;
         }else{
             logger.info(String.format("调度%s部署失败",scheduleModel.toString()));

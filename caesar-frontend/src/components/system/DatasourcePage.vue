@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="system-page">
     <el-button type="primary" size="small" @click="showAddDialog">添加数据源</el-button>
     <el-table :data="datasources" style="width: 100%" border stripe highlight-current-row>
       <el-table-column prop="datasourceName" label="数据源名称"></el-table-column>
@@ -98,9 +98,12 @@ export default {
         3: '生产'
       },
       execEngines: {
+        101: 'Hive',
         102: 'Spark',
         103: 'Flink',
         301: 'Doris',
+        302: 'StarRocks',
+        401: 'MySQL',
       },
       rules: {
         datasourceName: [
@@ -131,9 +134,9 @@ export default {
     };
   },
   computed: {
-    // 计算属性，用来判断是否选择了Doris引擎
+    // JDBC engines share the connection form; Spark/Hive/Flink use a client address.
     isJdbc() {
-      return this.addForm.engine === '301'; // 301 是 Doris 的引擎标识
+      return ['301', '302', '401', 301, 302, 401].indexOf(this.addForm.engine) !== -1;
     }
   },
   methods: {
@@ -143,7 +146,9 @@ export default {
     },
     // 重置添加数据源表单
     resetAddForm() {
-      this.$refs.addForm.resetFields();
+      if (this.$refs.addForm) {
+        this.$refs.addForm.resetFields();
+      }
     },
     // 添加数据源
     addDatasource() {
@@ -174,7 +179,6 @@ export default {
 
           this.$axios.post('/datasource/addDatasource', datasourceData)
             .then(response => {
-              this.datasources.push(response.data);
               this.addDialogVisible = false;
               this.fetchDatasources();
               this.$message.success('添加数据源成功');
@@ -215,7 +219,7 @@ export default {
     fetchDatasources() {
       this.$axios.get('/datasource/getDatasourceList')
         .then(response => {
-          const items = response.data?.data?.items || [];
+          const items = (response.data && response.data.data && response.data.data.items) || [];
 
           if (Array.isArray(items)) {
             this.datasources = items.map(datasource => {

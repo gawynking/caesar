@@ -17,6 +17,7 @@ import com.caesar.mapper.TaskReviewRecordMapper;
 import com.caesar.mapper.UserMapper;
 import com.caesar.service.PublishService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.annotation.Resource;
 import java.util.ArrayList;
@@ -41,10 +42,19 @@ public class PublishServiceImpl extends ServiceImpl<TaskMapper, CaesarTask> impl
 
 
     @Override
+    @Transactional
     public Boolean publishTask(CaesarTaskPublishDto publishDto) {
         try {
 
+            if (publishDto == null || publishDto.getTaskId() <= 0 || publishDto.getVersion() <= 0) {
+                return false;
+            }
+            if (Boolean.TRUE.equals(taskReviewRecordMapper.taskAlreadySubmitted(publishDto.getTaskId()))) {
+                return false;
+            }
+
             List<CaesarGroupReviewConfigDto> taskReviewConfigList = taskReviewConfigMapper.getCodeReviewConfig(publishDto.getGroupId(), publishDto.getTaskType());
+            if (taskReviewConfigList == null || taskReviewConfigList.isEmpty()) return false;
 
             Integer preVersion = taskMapper.getTaskPreVersionReleased(publishDto.getTaskId());
 
@@ -65,9 +75,11 @@ public class PublishServiceImpl extends ServiceImpl<TaskMapper, CaesarTask> impl
 
                 List<Integer> reviewUserList = new ArrayList<>();
                 List<CaesarGroupReviewConfigDto.UserMapper> userList = taskReviewConfig.getReviewUserList();
+                if (userList == null || userList.isEmpty()) return false;
                 for (CaesarGroupReviewConfigDto.UserMapper user : userList) {
-                    reviewUserList.add(user.getUserId());
+                    if (user != null && user.getUserId() > 0) reviewUserList.add(user.getUserId());
                 }
+                if (reviewUserList.isEmpty()) return false;
                 taskReviewRecord.setReviewUsers(reviewUserList.toString().replaceAll("\\[", "").replaceAll("\\]", "").replaceAll("\\s", ""));
 
                 taskReviewRecordMapper.insert(taskReviewRecord);

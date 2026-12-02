@@ -2,6 +2,7 @@ package com.caesar.runner.params;
 
 import com.caesar.enums.EngineEnum;
 import com.caesar.enums.EnvironmentEnum;
+import com.caesar.enums.ExecutionMode;
 import com.caesar.model.code.enums.DatePeriod;
 import lombok.Data;
 
@@ -16,6 +17,7 @@ public class TaskInfo {
     private EngineEnum engine; // 执行引擎
     private String systemUser; // 执行操作系统用户
     private EnvironmentEnum environment; // 执行环境 test prod
+    private ExecutionMode executionMode = ExecutionMode.BATCH;
     private DatePeriod period; // 调度周期
     private String taskName; // 任务名称
     private String dbName; // 目标数据库

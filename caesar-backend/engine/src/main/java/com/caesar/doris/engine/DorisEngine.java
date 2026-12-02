@@ -28,7 +28,8 @@ public class DorisEngine implements Engine {
     private ScriptInfo scriptInfo;
 
     public DorisEngine() {
-        this.connectionConfig = (Map) EngineConfig.getMap("environment").get("mysql");
+        Map<String, ?> environment = EngineConfig.getMap("environment");
+        this.connectionConfig = environment == null ? new HashMap<>() : (Map) environment.get("doris");
     }
 
     @Override

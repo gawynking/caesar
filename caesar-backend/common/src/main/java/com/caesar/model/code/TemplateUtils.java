@@ -260,6 +260,20 @@ public class TemplateUtils {
                 executeScript.setSchema(schemaDefine.getContent());
                 executeScript.setCode(etlProcess.getContent());
                 break;
+            case FLINK:
+                Map<String, String> flinkParams = new HashMap<>();
+                for (CaesarParams param : paramsConfig.getEngineParams()) {
+                    Pair pair = (Pair) param;
+                    flinkParams.put(pair.getKey().trim(), pair.getValue().trim());
+                }
+                flinkParams.putIfAbsent("execution.mode", "stream");
+                executeScript.setEngineParams(flinkParams);
+                scriptBuffer.append(schemaDefine.getContent()).append("\n");
+                scriptBuffer.append(etlProcess.getContent());
+                executeScript.setScript(scriptBuffer.toString());
+                executeScript.setSchema(schemaDefine.getContent());
+                executeScript.setCode(etlProcess.getContent());
+                break;
             case DORIS:
                 // 1 parse system parameters ,not execute
                 List<CaesarParams> systemParamsDoris = paramsConfig.getSystemParams();

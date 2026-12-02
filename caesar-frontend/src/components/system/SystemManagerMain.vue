@@ -1,9 +1,7 @@
 <!-- src/components/Header.vue -->
 <template>
-    <div class="main">
-        <el-main>
-            <component :is="getMainComponent()"></component>
-        </el-main>
+    <div class="system-page-shell">
+        <component :is="getMainComponent()"></component>
     </div>
 </template>
 
@@ -36,9 +34,11 @@ export default {
         }
     },
     created() { // tasks-activeTask
-        EventBus.$on('tasks-activeTask', data => {
-            this.currentSystemAsideMenu = data
-        })
+        this.handleActiveTask = data => { this.currentSystemAsideMenu = data; };
+        EventBus.$on('tasks-activeTask', this.handleActiveTask)
+    },
+    beforeDestroy() {
+        EventBus.$off('tasks-activeTask', this.handleActiveTask);
     },
     methods:{
         getMainComponent(){
@@ -64,9 +64,5 @@ export default {
 </script>
 
 <style scoped>
-.main {
-    background-color: white;
-    width: 100%;
-    height: 100%;
-}
+.system-page-shell { width: 100%; min-height: 100%; }
 </style>

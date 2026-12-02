@@ -4,6 +4,7 @@ import com.caesar.entity.CaesarTask;
 import com.caesar.entity.dto.CaesarTaskExecuteRecordDto;
 import com.caesar.enums.EngineEnum;
 import com.caesar.enums.EnvironmentEnum;
+import com.caesar.enums.ExecutionMode;
 import com.caesar.exception.EngineNotDefineException;
 import com.caesar.model.code.TemplateUtils;
 import com.caesar.model.code.config.TemplateConstants;
@@ -100,6 +101,14 @@ public class TaskUtils {
         task.setDbName(taskTags[0]);
         task.setTableName(String.join(".", Arrays.copyOfRange(taskTags, 1, taskTags.length)));
         task.setEngineParams(executeScript.getEngineParams());
+        String mode = executeScript.getEngineParams() == null ? null : executeScript.getEngineParams().get("execution.mode");
+        if (mode != null) {
+            try {
+                task.setExecutionMode(ExecutionMode.fromKey(mode));
+            } catch (IllegalArgumentException e) {
+                logger.warning("Unknown execution mode " + mode + ", fallback to batch");
+            }
+        }
         task.setCustomParamValues(executeScript.getCustomParamValues());
         task.setCode(code);
         task.setEnvironment(environment);

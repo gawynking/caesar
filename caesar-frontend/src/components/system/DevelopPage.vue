@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="system-page">
         <div style="margin-bottom: 20px;">
             <el-button size="small" @click="addTab(editableTabsValue)">
                 添加选项卡

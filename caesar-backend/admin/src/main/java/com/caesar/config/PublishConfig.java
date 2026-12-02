@@ -13,6 +13,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
+import java.util.HashMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.logging.Logger;
 
 
@@ -24,6 +27,7 @@ public class PublishConfig {
 
 
     private static Map<String, Object> caesarConfig;
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\{([^:}]+)(?::([^}]*))?}");
 
     static {
         LOGGER.info("Start Initializing Caesar Configuration");
@@ -33,11 +37,10 @@ public class PublishConfig {
             if (inputStream == null) {
                 throw new IllegalArgumentException("File not found: config/application.yml");
             }
-            caesarConfig = yaml.load(inputStream);
-            LOGGER.info("Caesar full Configuration info: " + caesarConfig);
+            caesarConfig = resolveMap(yaml.load(inputStream));
         } catch (Exception e) {
-            LOGGER.warning("Scheduler Initializing faild");
-            e.printStackTrace();
+            LOGGER.warning("Caesar configuration initialization failed: " + e.getMessage());
+            caesarConfig = new HashMap<>();
         }
 
         // 分发配置
@@ -46,6 +49,32 @@ public class PublishConfig {
         publishSchedule();
 
         LOGGER.info("Distribution of Caesar configuration ended");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> resolveMap(Map<String, Object> source) {
+        if (source == null) return new HashMap<>();
+        Map<String, Object> target = new HashMap<>();
+        for (Map.Entry<String, Object> entry : source.entrySet()) {
+            Object value = entry.getValue();
+            if (value instanceof Map) value = resolveMap((Map<String, Object>) value);
+            else if (value instanceof String) value = resolve((String) value);
+            target.put(entry.getKey(), value);
+        }
+        return target;
+    }
+
+    private static String resolve(String value) {
+        Matcher matcher = PLACEHOLDER.matcher(value);
+        StringBuffer result = new StringBuffer();
+        while (matcher.find()) {
+            String replacement = System.getProperty(matcher.group(1));
+            if (replacement == null) replacement = System.getenv(matcher.group(1));
+            if (replacement == null) replacement = matcher.group(2) == null ? "" : matcher.group(2);
+            matcher.appendReplacement(result, Matcher.quoteReplacement(replacement));
+        }
+        matcher.appendTail(result);
+        return result.toString();
     }
 
 

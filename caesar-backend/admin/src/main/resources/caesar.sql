@@ -31,6 +31,10 @@ insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_ty
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(7, 5, 'dw', 'DW', 2, 1, 1,'{"task_type":1}');
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(8, 5, 'ads', 'ADS', 2, 1, 1,'{"task_type":1}');
 
+-- 实时任务菜单及 Flink 开发示例
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(17, 1, 'realtime', '实时任务', 2, 1, 1,'{"task_type":2,"execution_mode":"STREAMING"}');
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(18, 17, 'realtime-dwd', 'DWD', 2, 1, 1,'{"task_type":2,"engine":"FLINK","execution_mode":"STREAMING"}');
+
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(10,2, 'role', '角色管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(11,2, 'user-group', '用户组管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(12,2, 'user-info', '用户管理', 2, 2, 1,null);
@@ -161,6 +165,7 @@ insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_te
 insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_test)values(1,'default','dw','dim',0);
 insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_test)values(1,'default','dw','dwd',0);
 insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_test)values(1,'default','dw','dws',0);
+insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_test)values(1,'default','realtime-dwd','dwd',0);
 insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_test)values(1,'default','ads','ads',0);
 insert into caesar_group_service(group_id,service_tag,menu_index,level_tag,is_test)values(1,'default','tmp','tmp_db',1);
 
@@ -266,6 +271,7 @@ comment '数据引擎表'
 
 insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(101,'Hive','hive','2',1);
 insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(102,'Spark','spark','3',1);
+insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(103,'Flink','flink','1',1);
 insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(301,'Doris','doris','2',1);
 insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(401,'MySQL','mysql','8',1);
 

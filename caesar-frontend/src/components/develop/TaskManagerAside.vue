@@ -12,34 +12,15 @@
                 v-if="!child.isLeaf">
 
                 <template slot="title">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div class="menu-node-title" @contextmenu.prevent="openContextMenu($event, child, 'folder')">
                         <span>{{ child.menuName }}</span>
-                        <el-button type="text" size="mini" style="margin-right: 10px;"
-                            @click.native.prevent="addSubtask($event, child)">
-                            <i class="el-icon-circle-plus-outline"></i>
-                        </el-button>
                     </div>
                 </template>
 
                 <el-menu-item v-for="grandChild in child.children" :key="grandChild.menuIndex"
-                    :index="grandChild.menuIndex">
-                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                    :index="grandChild.menuIndex" @click.native="emitLeafSelection(grandChild.menuIndex)">
+                    <div class="menu-node-title" @contextmenu.prevent="openContextMenu($event, grandChild, 'task')">
                         <span>{{ grandChild.menuName }}</span>
-
-                        <el-popover placement="top" width="160" v-model="grandChild.taskDeleteVisible">
-                            <p>确定删除任务 {{ grandChild.menuName }} 吗？</p>
-                            <div style="text-align: right; margin: 0">
-                                <el-button size="mini" type="text"
-                                    @click="grandChild.taskDeleteVisible = false">取消</el-button>
-                                <el-button type="primary" size="mini"
-                                    @click="sendDeleteSubtask(grandChild)">确定</el-button>
-                            </div>
-                            <el-button size="mini" type="text" slot="reference"
-                                @click.native.prevent="deleteSubtask($event, grandChild)">
-                                <i class="el-icon-remove-outline"></i>
-                            </el-button>
-                        </el-popover>
-
                     </div>
                 </el-menu-item>
             </el-submenu>
@@ -48,7 +29,7 @@
         <el-dialog title="创建新的ETL任务" :visible.sync="dialogVisible" width="30%" :before-close="handleClose">
             <el-form>
                 <el-form-item label="执行引擎">
-                    <el-select v-model="engine" placeholder="请选择">
+                    <el-select v-model="engine" placeholder="请选择" :disabled="isRealtimeFolder">
                         <el-option v-for="item in engines" :key="item.id" :label="item.engineType" :value="item.id">
                         </el-option>
                     </el-select>
@@ -80,6 +61,11 @@
             </div>
         </el-dialog>
 
+        <div v-if="contextVisible" class="task-context-menu" :style="contextMenuStyle" @click.stop>
+            <div v-if="contextType === 'folder'" class="context-menu-item" @click="createFromContext"><i class="el-icon-plus"></i> 新建任务</div>
+            <div v-if="contextType === 'task'" class="context-menu-item context-danger" @click="deleteFromContext"><i class="el-icon-delete"></i> 删除任务</div>
+        </div>
+
     </fragment>
 </template>
 
@@ -104,18 +90,25 @@ export default {
             engine: 102,
             engines: [],
             groups: [],
-            taskDeleteVisible: false
+            taskDeleteVisible: false,
+            contextVisible: false,
+            contextType: '',
+            contextTarget: null,
+            contextX: 0,
+            contextY: 0
         }
     },
     props: {
     },
     created() {
-        EventBus.$on('login-user', data => {
+        this.handleLoginUser = data => {
             this.loginUser = sessionStorage.getItem('loginUser');
-        });
-        EventBus.$on('tasks-selectedTasks', data => {
+        };
+        this.handleSelectedTasks = data => {
             this.selectedTasks = data;
-        });
+        };
+        EventBus.$on('login-user', this.handleLoginUser);
+        EventBus.$on('tasks-selectedTasks', this.handleSelectedTasks);
         console.log("加载菜单数据 - created() " + sessionStorage.getItem('loginUser') + ".*")
         this.loadData(sessionStorage.getItem('loginUser')+".*");
         this.loadMenuDbs();
@@ -127,9 +120,23 @@ export default {
         });
         this.loadEngines();
         this.loadBbs();
+        window.addEventListener('click', this.closeContextMenu);
     },
     beforeMount() {
         this.syncFilterText();
+    },
+    beforeDestroy() {
+        window.removeEventListener('click', this.closeContextMenu);
+        EventBus.$off('login-user', this.handleLoginUser);
+        EventBus.$off('tasks-selectedTasks', this.handleSelectedTasks);
+    },
+    computed: {
+        isRealtimeFolder() { return this.currentMenuItem && this.currentMenuItem.menuIndex === 'realtime-dwd'; },
+        filteredDbNames() {
+            if (!this.currentMenuItem || !this.currentMenuItem.menuIndex) return [];
+            return this.menuDbMapping.filter(item => item.menuIndex === this.currentMenuItem.menuIndex);
+        },
+        contextMenuStyle() { return { left: `${this.contextX}px`, top: `${this.contextY}px` }; }
     },
     watch: {
         filterText(newFilterText) {
@@ -139,20 +146,6 @@ export default {
         },
         selectedTasks(selectedTasks) {
             this.selectedTasks = selectedTasks;
-        }
-    },
-    computed: {
-        filteredDbNames() {
-            if (this.selectedGroup === null) {
-                return [];
-            }
-            const group = this.groups.find(g => g.groupId === this.selectedGroup);
-            return group ? group.dbInfos : [];
-        },
-        filteredDbNames() {
-            return this.menuDbMapping.filter(
-                (item) => item.menuIndex === this.currentMenuItem.menuIndex
-            );
         }
     },
     methods: {
@@ -208,6 +201,10 @@ export default {
                 this.filterText = data
             })
         },
+        openContextMenu(event, target, type) { this.contextTarget = target; this.contextType = type; this.contextX = event.clientX; this.contextY = event.clientY; this.contextVisible = true; },
+        closeContextMenu() { this.contextVisible = false; },
+        createFromContext() { this.currentMenuItem = this.contextTarget; this.contextVisible = false; this.engine = this.isRealtimeFolder ? 103 : 102; this.dialogVisible = true; },
+        deleteFromContext() { const task = this.contextTarget; this.contextVisible = false; this.$confirm(`确定删除任务 ${task.menuName} 吗？`, '删除任务', { type: 'warning' }).then(() => this.sendDeleteSubtask(task)).catch(() => {}); },
         addSubtask(event, child) {
             console.log(' ==> ' + JSON.stringify(child))
             event.stopPropagation();
@@ -268,9 +265,20 @@ export default {
             this.newTaskName = '';
             this.selectedGroup = '';
             this.dbName = '';
+        },
+        emitLeafSelection(index) {
+            EventBus.$emit('tasks-activeTask', index);
         }
     }
 };
 </script>
 
-<style scoped></style>
+<style scoped>
+.menu-node-title { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; }
+.menu-node-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-context-menu { position: fixed; z-index: 3000; min-width: 132px; padding: 5px 0; background: #fff; border: 1px solid var(--caesar-border); border-radius: 6px; box-shadow: 0 8px 22px rgba(15, 23, 42, .14); }
+.context-menu-item { padding: 8px 14px; color: #475569; cursor: pointer; font-size: 13px; }
+.context-menu-item:hover { color: var(--caesar-brand); background: #eff6ff; }
+.context-menu-item i { margin-right: 7px; }
+.context-menu-item.context-danger:hover { color: #dc2626; background: #fef2f2; }
+</style>

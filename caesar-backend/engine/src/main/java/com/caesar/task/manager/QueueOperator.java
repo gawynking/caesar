@@ -4,10 +4,10 @@ import com.caesar.task.Task;
 
 public class QueueOperator {
 
-    private static QueueContext<Task> queueContext;
+    private final QueueContext<Task> queueContext = new QueueContext<>(LinkedListQueueStrategy.<Task>getInstance());
 
     public QueueOperator(){
-        this.queueContext.setStrategy(LinkedListQueueStrategy.getInstance());
+        this.queueContext.setStrategy(LinkedListQueueStrategy.<Task>getInstance());
     }
 
     public QueueContext<Task> getQueueContext(){

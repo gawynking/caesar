@@ -4,12 +4,13 @@ import com.caesar.enums.EngineEnum;
 import com.caesar.util.ObjectUtils;
 
 import java.util.HashMap;
+import java.util.Collections;
 import java.util.Map;
 import java.util.Set;
 
 public class EngineFactoryRegistry {
 
-    private static final Map<String, EngineFactory> factoryMap = new HashMap<>();
+    private final Map<String, EngineFactory> factoryMap = new HashMap<>();
 
     public EngineFactoryRegistry(){
         this.register();
@@ -20,7 +21,18 @@ public class EngineFactoryRegistry {
     }
 
     public EngineFactory getEngineFactory(EngineEnum type) {
-        return factoryMap.get(type.getEngine());
+        if (type == null) {
+            throw new IllegalArgumentException("Engine type must not be null");
+        }
+        EngineFactory factory = factoryMap.get(type.getEngine());
+        if (factory == null) {
+            throw new IllegalArgumentException("Unsupported engine: " + type.getEngine());
+        }
+        return factory;
+    }
+
+    public Map<String, EngineFactory> getFactories() {
+        return Collections.unmodifiableMap(factoryMap);
     }
 
     public void register(){
@@ -30,7 +42,7 @@ public class EngineFactoryRegistry {
                 EngineFactory instance = (EngineFactory) factory.getDeclaredConstructor().newInstance();
                 this.registerFactory(instance.getEngineEnum(),instance);
             }catch (Exception e){
-                e.printStackTrace();
+                throw new IllegalStateException("Unable to register engine factory " + factory.getName(), e);
             }
         }
     }

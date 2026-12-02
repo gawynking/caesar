@@ -38,16 +38,18 @@ axios.interceptors.response.use(
   },
   error => {
     if (error.response && error.response.status === 401) {
-      // 处理 401 错误，例如重定向到登录页面
-      console.error('Authentication error, please login again.');
-      // 可以根据具体情况进行重定向等操作
-      window.location.href = '/login';
+      sessionStorage.removeItem('token');
+      sessionStorage.removeItem('loginUser');
+      if (router.currentRoute.name !== 'Login') {
+        router.replace({ name: 'Login' });
+      }
     }
     return Promise.reject(error);
   }
 );
 
-axios.defaults.baseURL ="http://localhost:8369/caesar";
+axios.defaults.baseURL = process.env.VUE_APP_API_BASE_URL || '/caesar';
+axios.defaults.timeout = 30000;
 Vue.prototype.$axios = axios;
 
 Vue.config.productionTip = false;

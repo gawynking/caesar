@@ -1,5 +1,5 @@
 <template>
-    <div>
+    <div class="system-page">
       <el-button type="primary" @click="openAddDialog">添加调度集群</el-button>
       <el-table :data="clusterList" style="width: 100%" border>
         <el-table-column prop="ipAddr" label="IP地址"></el-table-column>

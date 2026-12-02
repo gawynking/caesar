@@ -20,10 +20,18 @@ public class TextEngineFactory extends EngineFactoryType implements EngineFactor
 
     @Override
     public Engine createEngine(Map<String, String> config) {
-        String fileSystem = (String) EngineConfig.getMap("text").get(EngineConstant.FILE_SYSTEM);
-        String codeDir = (String) EngineConfig.getMap("text").get(EngineConstant.CODE_DIR);
-        List<String> schedulerCluster = Arrays.asList(((String) EngineConfig.getMap("environment").get(EngineConstant.SCHEDULER_CLUSTER)).split(","));
+        Map<String, ?> textConfig = EngineConfig.getMap("text");
+        Map<String, ?> environment = EngineConfig.getMap("environment");
+        String fileSystem = value(textConfig, EngineConstant.FILE_SYSTEM, "file");
+        String codeDir = value(textConfig, EngineConstant.CODE_DIR, "./runtime");
+        String clusters = value(environment, EngineConstant.SCHEDULER_CLUSTER, "localhost");
+        List<String> schedulerCluster = Arrays.asList(clusters.split(","));
         return new TextEngine(fileSystem,codeDir,schedulerCluster);
+    }
+
+    private String value(Map<String, ?> config, String key, String fallback) {
+        if (config == null || config.get(key) == null) return fallback;
+        return String.valueOf(config.get(key));
     }
 
     @Override

@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="system-page">
     <!-- 代码审核列表（仅管理员可见） -->
     <el-card v-if="isAdmin" class="box-card" style="margin-bottom: 20px;">
       <div slot="header" class="clearfix">

@@ -20,6 +20,12 @@ public class EngineManager {
 
 
     public ExecutionResult<ShellTask> execute(TaskInfo task) {
+        if (task == null || task.getEngine() == null) {
+            return new ExecutionResult<>(false, "Task and engine are required.");
+        }
+        if (!task.getEngine().isSupportedForExecution()) {
+            return new ExecutionResult<>(false, "Execution engine is not supported: " + task.getEngine().getEngine());
+        }
         EngineFactory factory = registry.getEngineFactory(task.getEngine());
         Engine engine = factory.createEngine(task.getConfig());
         if (engine == null) {

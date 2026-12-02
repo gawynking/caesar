@@ -1,8 +1,5 @@
 package com.caesar.util;
 
-import sun.misc.BASE64Decoder;
-import sun.misc.BASE64Encoder;
-
 import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
 import javax.crypto.IllegalBlockSizeException;
@@ -12,6 +9,7 @@ import java.io.IOException;
 import java.io.UnsupportedEncodingException;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
+import java.util.Base64;
 
 /**
  * 算法加密工具类
@@ -168,8 +166,7 @@ public class EncryptUtils {
             byte[] cipherTextBytes = encrypt(clearText.getBytes(CHARACTER), pwdHandler(password));
 
             // 2 对密文字节数组进行BASE64 encoder 得到 BASE6输出的密文
-            BASE64Encoder base64Encoder = new BASE64Encoder();
-            String cipherText = base64Encoder.encode(cipherTextBytes);
+            String cipherText = Base64.getEncoder().encodeToString(cipherTextBytes);
 
             // 3 返回BASE64输出的密文
             return cipherText;
@@ -192,8 +189,7 @@ public class EncryptUtils {
     private static String decryptBase64(String cipherText, String password) {
         try {
             // 1 对 BASE64输出的密文进行BASE64 decodebuffer 得到密文字节数组
-            BASE64Decoder base64Decoder = new BASE64Decoder();
-            byte[] cipherTextBytes = base64Decoder.decodeBuffer(cipherText);
+            byte[] cipherTextBytes = Base64.getDecoder().decode(cipherText);
 
             // 2 对密文字节数组进行解密 得到明文字节数组
             byte[] clearTextBytes = decrypt(cipherTextBytes, pwdHandler(password));

@@ -2,13 +2,14 @@ package com.caesar.config;
 
 
 import java.util.Map;
+import java.util.Collections;
 
 public class SchedulerConfig {
 
-    private static Map<String, ?> configMap;
+    private static volatile Map<String, ?> configMap = Collections.emptyMap();
 
     public static void setConfigMap(Map<String,?> config){
-        configMap = config;
+        configMap = config == null ? Collections.emptyMap() : Collections.unmodifiableMap(config);
     }
 
     public static Map<String, ?> getConfigMap(){
@@ -22,7 +23,8 @@ public class SchedulerConfig {
     public static String getString(String key) {
         Map<String, ?> scheduleProps = getScheduleProperties();
         if (scheduleProps != null && scheduleProps.containsKey(key)) {
-            return (String) scheduleProps.get(key);
+            Object value = scheduleProps.get(key);
+            return value == null ? null : String.valueOf(value);
         }
         return null;
     }
@@ -30,7 +32,8 @@ public class SchedulerConfig {
     public static Integer getInteger(String key) {
         Map<String, ?> scheduleProps = getScheduleProperties();
         if (scheduleProps != null && scheduleProps.containsKey(key)) {
-            return (Integer) scheduleProps.get(key);
+            Object value = scheduleProps.get(key);
+            return value instanceof Number ? ((Number) value).intValue() : 0;
         }
         return 0;
     }
@@ -38,7 +41,8 @@ public class SchedulerConfig {
     public static Boolean getBoolean(String key) {
         Map<String, ?> scheduleProps = getScheduleProperties();
         if (scheduleProps != null && scheduleProps.containsKey(key)) {
-            return (Boolean) scheduleProps.get(key);
+            Object value = scheduleProps.get(key);
+            return value instanceof Boolean ? (Boolean) value : Boolean.parseBoolean(String.valueOf(value));
         }
         return false;
     }
@@ -46,7 +50,8 @@ public class SchedulerConfig {
     public static Long getLong(String key) {
         Map<String, ?> scheduleProps = getScheduleProperties();
         if (scheduleProps != null && scheduleProps.containsKey(key)) {
-            return (Long) scheduleProps.get(key);
+            Object value = scheduleProps.get(key);
+            return value instanceof Number ? ((Number) value).longValue() : 0L;
         }
         return 0L;
     }

@@ -16,6 +16,7 @@ public class TemplateMapping {
     public static final String DORIS_TEMPLATE = "template/DorisTemplate.code";
     public static final String SPARK_TEMPLATE = "template/SparkTemplate.code";
     public static final String HIVE_TEMPLATE = "template/HiveTemplate.code";
+    public static final String FLINK_TEMPLATE = "template/FlinkTemplate.code";
 
 
     static {
@@ -23,6 +24,7 @@ public class TemplateMapping {
         templateMapping.put(TemplateMapping.getKey(EngineEnum.DORIS), DORIS_TEMPLATE);
         templateMapping.put(TemplateMapping.getKey(EngineEnum.SPARK), SPARK_TEMPLATE);
         templateMapping.put(TemplateMapping.getKey(EngineEnum.HIVE), HIVE_TEMPLATE);
+        templateMapping.put(TemplateMapping.getKey(EngineEnum.FLINK), FLINK_TEMPLATE);
     }
 
     public static String getKey(EngineEnum engine){

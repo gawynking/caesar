@@ -28,10 +28,11 @@ public class TaskManager {
             try {
                 ExecutionResult<ShellTask> result = task.run();
                 // 你可以在这里记录日志或状态
-                return new ExecutionResult<ShellTask>(true, "Shell command executed successfully.", task);
+                return new ExecutionResult<ShellTask>(task.getStatus() == Task.ExecuteStatus.SUCCESS,
+                        task.getStatus().isSuccess() ? "Shell command executed successfully." : task.getOutput(), task);
             } catch (Exception e) {
                 // 处理异常
-                e.printStackTrace();
+                logger.warning("Shell command execution failed: " + e.getMessage());
                 return new ExecutionResult<ShellTask>(false, "Shell command execution failed: " + e.getMessage(), task);
             }
         });
@@ -47,11 +48,12 @@ public class TaskManager {
 
     public ExecutionResult<ShellTask> terminateTask(String fullTaskName) {
         Task task = tasks.get(fullTaskName);
-        if (task != null && task.getStatus().isRunning()) {
-            task.getProcess().destroy();
+        if (task != null && task.getStatus() != null && task.getStatus().isRunning()) {
+            if (task.getProcess() != null) task.getProcess().destroyForcibly();
+            task.setStatus(Task.ExecuteStatus.CANCELLED);
         }
-        tasks.remove(fullTaskName);
-        logger.info(String.format("移除任务 %s",fullTaskName));
+        if (task != null) tasks.remove(fullTaskName);
+        logger.info(String.format("移除任务 %s", fullTaskName));
         return new ExecutionResult<ShellTask>(true, "Terminate shell command.", (ShellTask) task);
     }
 

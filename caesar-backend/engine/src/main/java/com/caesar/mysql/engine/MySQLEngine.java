@@ -24,6 +24,7 @@ import java.sql.Statement;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 
 public class MySQLEngine implements Engine {
@@ -37,7 +38,8 @@ public class MySQLEngine implements Engine {
     private ScriptInfo scriptInfo;
 
     public MySQLEngine() {
-        this.connectionConfig = (Map)EngineConfig.getMap("environment").get("mysql");
+        Map<String, ?> environment = EngineConfig.getMap("environment");
+        this.connectionConfig = environment == null ? new HashMap<>() : (Map) environment.get("mysql");
     }
 
     @Override
@@ -50,7 +52,7 @@ public class MySQLEngine implements Engine {
     @Override
     public ExecutionResult<ShellTask> execute(TaskInfo taskInfo) {
 
-        String style = connectionConfig.get("style");
+        String style = connectionConfig == null ? "shell" : connectionConfig.get("style");
         if("jdbc".equals(style)){
             return executeJdbc(taskInfo);
         }else {
@@ -61,15 +63,21 @@ public class MySQLEngine implements Engine {
 
 
     public ExecutionResult<ShellTask> executeJdbc(TaskInfo taskInfo){
-        EnvironmentEnum environment = taskInfo.getEnvironment();
-        switch (environment){
-            case TEST:
-                break;
-            case PRODUCTION:
-                break;
-            default:
-                throw new RuntimeException();
+        if (taskInfo == null || StringUtils.isEmpty(taskInfo.getCode())) {
+            return new ExecutionResult<>(false, "MySQL code must not be empty.");
         }
+        String suffix = taskInfo.getEnvironment() == EnvironmentEnum.TEST ? "-test" : "";
+        Map<String, String> config = taskInfo.getConfig() == null || taskInfo.getConfig().isEmpty()
+                ? connectionConfig : taskInfo.getConfig();
+        if (config == null) config = new HashMap<>();
+        jdbcDriver = Optional.ofNullable(config.get("driver")).orElse("com.mysql.cj.jdbc.Driver");
+        username = first(config, "username" + suffix, "username");
+        password = first(config, "password" + suffix, "password");
+        String host = first(config, "hostname" + suffix, "hostname");
+        String port = first(config, "port" + suffix, "port");
+        String database = Optional.ofNullable(taskInfo.getDbName()).orElse("");
+        jdbcUrl = first(config, "url" + suffix, "url");
+        if (StringUtils.isEmpty(jdbcUrl)) jdbcUrl = "jdbc:mysql://" + host + ":" + port + "/" + database;
 
         // 显式加载 MySQL JDBC 驱动
         try {
@@ -80,15 +88,16 @@ public class MySQLEngine implements Engine {
 
         try (Connection conn = DriverManager.getConnection(jdbcUrl, username, password);
              Statement stmt = conn.createStatement()) {
-            String[] codes = taskInfo.getCode().split(";");
-            for(String code:codes){
-                stmt.execute(code);
-            }
+            stmt.execute(taskInfo.getCode());
             return new ExecutionResult(true, "Execution successful.");
         } catch (SQLException e) {
-            e.printStackTrace();
             return new ExecutionResult(false, e.getMessage());
         }
+    }
+
+    private String first(Map<String, String> config, String primary, String fallback) {
+        String value = config.get(primary);
+        return StringUtils.isEmpty(value) ? config.get(fallback) : value;
     }
 
     public ExecutionResult<ShellTask> executeShell(TaskInfo task) {

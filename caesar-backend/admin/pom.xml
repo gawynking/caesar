@@ -18,6 +18,7 @@
         <build-name>caesar-build</build-name>
         <main-class>com.caesar.CaesarApplication</main-class>
         <final-name>caesar-${version}</final-name>
+        <skipAdminTests>true</skipAdminTests>
     </properties>
 
     <dependencies>
@@ -70,9 +71,9 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <version>2.4.2</version>
+                <version>3.0.0</version>
                 <configuration>
-                    <skipTests>true</skipTests>
+                    <skipTests>${skipAdminTests}</skipTests>
                 </configuration>
             </plugin>
 

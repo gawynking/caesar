@@ -15,6 +15,7 @@ import com.caesar.entity.vo.request.TaskRefreshVo;
 import com.caesar.entity.vo.response.CaesarTaskVersionVo;
 import com.caesar.entity.vo.response.MenuDbs;
 import com.caesar.entity.vo.response.ScheduleInfoVo;
+import com.caesar.enums.EngineEnum;
 import com.caesar.model.JsonResponse;
 import com.caesar.model.MenuModel;
 import com.caesar.model.MenuNode;
@@ -105,6 +106,18 @@ public class DevelopCenterController {
     @PostMapping("/saveTask")
     public JsonResponse<String> saveTask(@RequestBody CaesarTaskVo caesarTaskVo) {
         try {
+            if (caesarTaskVo.getTaskType() == 2) {
+                CaesarTaskVo source = developCenterService.getCurrentTaskInfoWithVersion(caesarTaskVo.getTaskName(), caesarTaskVo.getLastVersion());
+                if (source == null || source.getTaskType() != 2 || source.getEngine() != EngineEnum.FLINK.getTag()) {
+                    return JsonResponse.fail("实时任务或源版本不存在");
+                }
+                TemplateUtils.ExecuteScript script = TemplateUtils.transformSqlTemplate(caesarTaskVo.getTaskScript());
+                if (script.getEngine() != EngineEnum.FLINK
+                        || !caesarTaskVo.getTaskName().equals(script.getTaskName())
+                        || !"stream".equalsIgnoreCase(script.getEngineParams().get("execution.mode"))) {
+                    return JsonResponse.fail("Flink 模板中的任务名称、引擎或流模式不匹配");
+                }
+            }
             String lastChecksum = developCenterService.getTaskChecksumFromVersion(caesarTaskVo.getTaskName(), caesarTaskVo.getLastVersion());
             String newChecksum = HashUtils.getMD5Hash(caesarTaskVo.getTaskScript());
             if (!newChecksum.equals(lastChecksum)) {
@@ -246,8 +259,14 @@ public class DevelopCenterController {
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(taskExecuteVo.getTaskName(), taskExecuteVo.getVersion());
             taskExecuteRecordDto.setTaskId(currentTaskInfo.getId());
             taskExecuteRecordDto.setEnvironment(taskExecuteVo.getEnvironment());
-            taskExecuteService.execute(taskExecuteRecordDto);
-            return JsonResponse.success("执行成功");
+            taskExecuteRecordDto.setParameter("{}");
+            taskExecuteRecordDto.setPeriod("day");
+            taskExecuteRecordDto.setUuid(UUID.randomUUID().toString().replace("-", ""));
+            taskExecuteRecordDto.setPlanUuid(taskExecuteRecordDto.getUuid());
+            if (Boolean.TRUE.equals(taskExecuteService.execute(taskExecuteRecordDto))) {
+                return JsonResponse.success("执行成功");
+            }
+            return JsonResponse.fail("执行失败，请检查任务脚本和执行环境");
         } catch (Exception e) {
             e.printStackTrace();
         }

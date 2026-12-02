@@ -41,7 +41,7 @@ public interface MenuMapper extends BaseMapper<CaesarMenu> {
             "\tt2.menu_index as parent_index,\n" +
             "\tt1.menu_index as menu_index,\n" +
             "\tt1.menu_name  as menu_name,\n" +
-            "\tfalse         as is_leaf\n" +
+            "\tcase when t1.node_type = 2 then true else false end as is_leaf\n" +
             "from caesar_menu t1 \n" +
             "join caesar_menu t2 on t1.parent_id = t2.id \n" +
             "where t1.location = 2")

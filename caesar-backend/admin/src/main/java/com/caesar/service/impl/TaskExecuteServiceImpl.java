@@ -19,13 +19,16 @@ import com.caesar.task.Task;
 import com.caesar.util.TaskUtils;
 import org.apache.log4j.Logger;
 import org.springframework.stereotype.Service;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import javax.annotation.Resource;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
+import java.util.concurrent.PriorityBlockingQueue;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.Future;
 
 
@@ -34,7 +37,11 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
 
     private static final Logger logger = Logger.getLogger(TaskExecuteServiceImpl.class);
 
-    private static final ExecutorService workService = Executors.newFixedThreadPool((Integer) ((Map) new PublishConfig().getCaesarConfig().get("engine")).get("max-parallel-number"));
+    private static final int parallelism = (Integer) ((Map) new PublishConfig().getCaesarConfig().get("engine")).get("max-parallel-number");
+    private static final ThreadPoolExecutor workService = new ThreadPoolExecutor(parallelism, parallelism, 0, TimeUnit.MILLISECONDS, new PriorityBlockingQueue<>());
+    private static final AtomicLong workSequence = new AtomicLong();
+
+    @Resource JdbcTemplate jdbc;
 
 
     @Resource
@@ -60,11 +67,15 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
     @Override
     public Boolean execute(CaesarTaskExecuteRecordDto taskExecuteRecordDto) {
 
+        if (taskExecuteRecordDto == null) return false;
+
         String parameter = taskExecuteRecordDto.getParameter();
         EnvironmentEnum environment = EnvironmentEnum.fromKey(taskExecuteRecordDto.getEnvironment());
 
         CaesarTask caesarTask = taskMapper.getTaskInfoFromId(taskExecuteRecordDto.getTaskId());
+        if (caesarTask == null) return false;
         TaskInfo task = TaskUtils.generalTaskInfo(taskExecuteRecordDto, caesarTask);
+        if (task == null) return false;
 
         CaesarTaskExecuteRecord taskExecuteRecord = new CaesarTaskExecuteRecord();
         taskExecuteRecord.setTaskId(caesarTask.getId());
@@ -85,20 +96,23 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
                 taskExecuteRecord.setId(id);
                 try {
                     ExecutionResult<ShellTask> job = Executor.execute(task); // 执行测试任务
-                    ShellTask jobTask = job.getData();
-                    if (jobTask.getStatus().isSuccess()) {
+                    ShellTask jobTask = job == null ? null : job.getData();
+                    taskExecuteRecord.setTaskLog(executionLog(job, jobTask));
+                    if (isSuccessful(job)) {
                         taskExecuteRecord.setEndTime(LocalDateTime.now());
                         taskExecuteRecord.setIsSuccess(1);
                     } else {
                         taskExecuteRecord.setEndTime(LocalDateTime.now());
                         taskExecuteRecord.setIsSuccess(0);
                     }
-                    jobTask.cancel();
+                    if (jobTask != null) jobTask.cancel();
                 } catch (Exception e) {
                     taskExecuteRecord.setIsSuccess(0);
-                    e.printStackTrace();
+                    taskExecuteRecord.setEndTime(LocalDateTime.now());
+                    taskExecuteRecord.setTaskLog("执行异常: " + e.getMessage());
+                    logger.warn("Task execution failed", e);
                 }
-                taskExecuteMapper.updateExecuteState(taskExecuteRecord.getIsSuccess(), taskExecuteRecord.getEndTime(), taskExecuteRecord.getId());
+                taskExecuteMapper.updateExecuteState(taskExecuteRecord.getIsSuccess(), taskExecuteRecord.getEndTime(), taskExecuteRecord.getTaskLog(), taskExecuteRecord.getId());
                 break;
             case PRODUCTION:
                 boolean isOnline = null != taskMapper.checkOnlineById(taskExecuteRecord.getTaskId()) ? true : false;
@@ -108,20 +122,23 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
                     taskExecuteRecord.setId(id);
                     try {
                         ExecutionResult<ShellTask> job = Executor.execute(task); // 执行任务
-                        ShellTask jobTask = job.getData();
-                        if (jobTask.getStatus().isSuccess()) {
+                        ShellTask jobTask = job == null ? null : job.getData();
+                        taskExecuteRecord.setTaskLog(executionLog(job, jobTask));
+                        if (isSuccessful(job)) {
                             taskExecuteRecord.setEndTime(LocalDateTime.now());
                             taskExecuteRecord.setIsSuccess(1);
                         } else {
                             taskExecuteRecord.setEndTime(LocalDateTime.now());
                             taskExecuteRecord.setIsSuccess(0);
                         }
-                        jobTask.cancel();
+                        if (jobTask != null) jobTask.cancel();
                     } catch (Exception e) {
                         taskExecuteRecord.setIsSuccess(0);
-                        e.printStackTrace();
+                        taskExecuteRecord.setEndTime(LocalDateTime.now());
+                        taskExecuteRecord.setTaskLog("执行异常: " + e.getMessage());
+                        logger.warn("Task execution failed", e);
                     }
-                    taskExecuteMapper.updateExecuteState(taskExecuteRecord.getIsSuccess(), taskExecuteRecord.getEndTime(), taskExecuteRecord.getId());
+                    taskExecuteMapper.updateExecuteState(taskExecuteRecord.getIsSuccess(), taskExecuteRecord.getEndTime(), taskExecuteRecord.getTaskLog(), taskExecuteRecord.getId());
                 } else {
                     logger.info(String.format("不能执行未发版任务"));
                     return false;
@@ -129,14 +146,18 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
                 break;
         }
 
-        return true;
+        return taskExecuteRecord.getIsSuccess() == 1;
     }
 
 
     @Override
     public Boolean refresh(List<CaesarTaskExecuteRecordDto> taskExecuteRecordDtos) {
 
-        this.workService.submit(() -> {
+        if (taskExecuteRecordDtos == null || taskExecuteRecordDtos.isEmpty()) return false;
+
+        List<Integer> priorities = jdbc.query("SELECT priority FROM caesar_task_sla WHERE task_name=?", (rs, row) -> rs.getInt(1), taskExecuteRecordDtos.get(0).getTaskName());
+        int priority = priorities.isEmpty() ? 2 : priorities.get(0);
+        this.workService.execute(new PrioritizedWork(priority, workSequence.incrementAndGet(), () -> {
             for (CaesarTaskExecuteRecordDto taskExecuteRecordDto : taskExecuteRecordDtos) {
                 taskExecutePlanMapper.updatePlanStatus(taskExecuteRecordDto.getPlanUuid(), 2);
                 this.execute(taskExecuteRecordDto);
@@ -153,9 +174,33 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
                 taskExecutePlanMapper.updatePlanStatus(taskExecuteRecordDtos.get(0).getPlanUuid(), 4);
             }
 
-        });
+        }));
 
         return true;
+    }
+
+    private static final class PrioritizedWork implements Runnable, Comparable<PrioritizedWork> {
+        private final int priority;
+        private final long sequence;
+        private final Runnable action;
+        private PrioritizedWork(int priority, long sequence, Runnable action) { this.priority = priority; this.sequence = sequence; this.action = action; }
+        @Override public void run() { action.run(); }
+        @Override public int compareTo(PrioritizedWork other) {
+            int byPriority = Integer.compare(other.priority, priority);
+            return byPriority != 0 ? byPriority : Long.compare(sequence, other.sequence);
+        }
+    }
+
+    private boolean isSuccessful(ExecutionResult<ShellTask> result) {
+        return result != null && result.isSuccess() && result.getData() != null
+                && result.getData().getStatus() != null && result.getData().getStatus().isSuccess();
+    }
+
+    private String executionLog(ExecutionResult<ShellTask> result, ShellTask task) {
+        String log = task != null && task.getExecutionLog() != null ? task.getExecutionLog()
+                : result == null ? "执行未返回结果" : result.getMessage();
+        if (log == null) log = "";
+        return log.length() > 1000000 ? log.substring(0, 1000000) : log;
     }
 
     @Override
