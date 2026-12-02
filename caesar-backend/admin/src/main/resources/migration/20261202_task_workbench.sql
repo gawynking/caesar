@@ -13,14 +13,6 @@ CREATE TABLE IF NOT EXISTS caesar_task_test_rule (
   KEY idx_test_task (task_name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-CREATE TABLE IF NOT EXISTS caesar_task_test_user (
-  id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
-  task_name VARCHAR(128) NOT NULL,
-  user_id INT NOT NULL,
-  create_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  UNIQUE KEY uq_test_user (task_name, user_id)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
-
 CREATE TABLE IF NOT EXISTS caesar_dqc_rule (
   id BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
   task_name VARCHAR(128) NOT NULL,
@@ -66,7 +58,6 @@ CREATE TABLE IF NOT EXISTS caesar_task_alert_event (
 
 -- Existing local installations may already have created these tables with MySQL 8's default collation.
 ALTER TABLE caesar_task_test_rule CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
-ALTER TABLE caesar_task_test_user CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ALTER TABLE caesar_dqc_rule CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ALTER TABLE caesar_task_sla CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;
 ALTER TABLE caesar_task_alert_event CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;

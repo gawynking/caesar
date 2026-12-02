@@ -314,77 +314,55 @@ public class DevelopCenterController {
 
 
     @PostMapping("/refresh")
-    public JsonResponse<String> refresh(@RequestBody TaskRefreshVo taskRefreshVo) {
-
+    public JsonResponse<Map<String, Object>> refresh(@RequestBody TaskRefreshVo taskRefreshVo) {
         try {
-            List<CaesarTaskExecuteRecordDto> taskExecuteRecordDtos = new ArrayList<>();
+            if (taskRefreshVo == null || taskRefreshVo.getTaskName() == null || taskRefreshVo.getStartDate() == null || taskRefreshVo.getEndDate() == null) {
+                return JsonResponse.fail("回刷任务信息不完整");
+            }
+            String period = taskRefreshVo.getPeriod() == null ? "" : taskRefreshVo.getPeriod().toLowerCase();
+            if (!"day".equals(period) && !"month".equals(period)) return JsonResponse.fail("回刷周期必须选择day或者month");
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(taskRefreshVo.getTaskName(), taskRefreshVo.getVersion());
+            if (currentTaskInfo == null) return JsonResponse.fail("任务版本不存在");
 
-            CaesarTaskExecutePlan taskExecutePlan = BeanConverterTools.convert(taskRefreshVo, CaesarTaskExecutePlan.class);
-            taskExecutePlan.setUuid(UUID.randomUUID().toString().replaceAll("-", "").toLowerCase());
-            taskExecutePlan.setTaskId(currentTaskInfo.getId());
-            taskExecutePlan.setTaskVersion(taskRefreshVo.getVersion());
-            taskExecutePlan.setStatus(1);
+            Date startDate = DateUtils.dateParse(taskRefreshVo.getStartDate(), "yyyy-MM-dd");
+            Date endDate = DateUtils.dateParse(taskRefreshVo.getEndDate(), "yyyy-MM-dd");
+            if (DateUtils.dateCompare(startDate, endDate) > 0) return JsonResponse.fail("开始日期不能晚于结束日期");
 
-            taskExecuteService.saveExecutePlan(taskExecutePlan);
-
-            try {
-                Date startDate = DateUtils.dateParse(taskRefreshVo.getStartDate(), "yyyy-MM-dd");
-                Date endDate = DateUtils.dateParse(taskRefreshVo.getEndDate(), "yyyy-MM-dd");
-
-                if ("day".equals(taskRefreshVo.getPeriod().toLowerCase())) {
-                    while (DateUtils.dateCompare(startDate, endDate) <= 0) {
-                        CaesarTaskExecuteRecordDto caesarTaskExecuteRecordDto = new CaesarTaskExecuteRecordDto();
-//                        JSONObject parameter = JSONUtils.getJSONObject();
-//                        parameter.put("period","day");
-//                        parameter.put("etl_date", DateUtils.dateFormat(startDate, "yyyy-MM-dd"));
-//                        parameter.put("start_date", DateUtils.dateFormat(startDate, "yyyy-MM-dd"));
-//                        parameter.put("end_date", DateUtils.dateFormat(startDate, "yyyy-MM-dd"));
-                        JSONObject parameter = JSONUtils.getJSONObjectFromMap(TemplateUtils.generalRefreshParameter(DatePeriod.fromKey("day"), startDate));
-                        caesarTaskExecuteRecordDto.setPlanUuid(taskExecutePlan.getUuid());
-                        caesarTaskExecuteRecordDto.setUuid(UUID.randomUUID().toString().replaceAll("-", "").toLowerCase());
-                        caesarTaskExecuteRecordDto.setParameter(parameter.toJSONString());
-                        caesarTaskExecuteRecordDto.setTaskId(currentTaskInfo.getId());
-                        caesarTaskExecuteRecordDto.setEnvironment(taskRefreshVo.getEnvironment());
-                        caesarTaskExecuteRecordDto.setPeriod("day");
-                        caesarTaskExecuteRecordDto.setUserId(userManagerService.getUserIdFromUserName(taskRefreshVo.getUsername()));
-                        taskExecuteRecordDtos.add(caesarTaskExecuteRecordDto);
-                        startDate = DateUtils.dateAdd(startDate, 1, false);
-                    }
-                } else if ("month".equals(taskRefreshVo.getPeriod().toLowerCase())) {
-                    while (DateUtils.dateCompare(startDate, endDate) <= 0) {
-                        CaesarTaskExecuteRecordDto caesarTaskExecuteRecordDto = new CaesarTaskExecuteRecordDto();
-//                        JSONObject parameter = JSONUtils.getJSONObject();
-//                        parameter.put("period","month");
-//                        parameter.put("etl_date", DateUtils.getMonthStart(startDate));
-//                        parameter.put("start_date", DateUtils.getMonthStart(startDate));
-//                        parameter.put("end_date", DateUtils.getMonthEnd(startDate));
-                        JSONObject parameter = JSONUtils.getJSONObjectFromMap(TemplateUtils.generalRefreshParameter(DatePeriod.fromKey("month"), startDate));
-                        caesarTaskExecuteRecordDto.setPlanUuid(taskExecutePlan.getUuid());
-                        caesarTaskExecuteRecordDto.setUuid(UUID.randomUUID().toString().replaceAll("-", "").toLowerCase());
-                        caesarTaskExecuteRecordDto.setParameter(parameter.toJSONString());
-                        caesarTaskExecuteRecordDto.setTaskId(currentTaskInfo.getId());
-                        caesarTaskExecuteRecordDto.setEnvironment(taskRefreshVo.getEnvironment());
-                        caesarTaskExecuteRecordDto.setPeriod("month");
-                        caesarTaskExecuteRecordDto.setUserId(userManagerService.getUserIdFromUserName(taskRefreshVo.getUsername()));
-                        taskExecuteRecordDtos.add(caesarTaskExecuteRecordDto);
-                        startDate = DateUtils.addMonth(startDate, 1);
-                    }
-                } else {
-                    return JsonResponse.fail("回刷周期必须选择day或者month");
-                }
-
-            } catch (Exception e) {
-                e.printStackTrace();
+            String planUuid = UUID.randomUUID().toString().replaceAll("-", "").toLowerCase();
+            int userId = userManagerService.getUserIdFromUserName(taskRefreshVo.getUsername());
+            List<CaesarTaskExecuteRecordDto> records = new ArrayList<>();
+            Date cursor = startDate;
+            while (DateUtils.dateCompare(cursor, endDate) <= 0) {
+                CaesarTaskExecuteRecordDto record = new CaesarTaskExecuteRecordDto();
+                JSONObject parameters = JSONUtils.getJSONObjectFromMap(TemplateUtils.generalRefreshParameter(DatePeriod.fromKey(period), cursor));
+                record.setPlanUuid(planUuid);
+                record.setUuid(UUID.randomUUID().toString().replaceAll("-", "").toLowerCase());
+                record.setTaskName(taskRefreshVo.getTaskName());
+                record.setParameter(parameters.toJSONString());
+                record.setTaskId(currentTaskInfo.getId());
+                record.setEnvironment(taskRefreshVo.getEnvironment());
+                record.setPeriod(period);
+                record.setUserId(userId);
+                records.add(record);
+                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : DateUtils.addMonth(cursor, 1);
             }
 
-            taskExecuteService.refresh(taskExecuteRecordDtos);
-            return JsonResponse.success("回刷任务提交成功");
+            CaesarTaskExecutePlan plan = BeanConverterTools.convert(taskRefreshVo, CaesarTaskExecutePlan.class);
+            plan.setUuid(planUuid);
+            plan.setTaskId(currentTaskInfo.getId());
+            plan.setTaskVersion(taskRefreshVo.getVersion());
+            plan.setStatus(1);
+            taskExecuteService.saveExecutePlan(plan);
+            if (!taskExecuteService.refresh(records)) return JsonResponse.fail("回刷任务未能进入执行队列");
 
+            Map<String, Object> result = new java.util.LinkedHashMap<>();
+            result.put("uuid", planUuid);
+            result.put("totalCount", records.size());
+            return JsonResponse.success(result);
         } catch (Exception e) {
-            e.printStackTrace();
+            logger.warning("提交数据回刷失败: " + e.getMessage());
+            return JsonResponse.fail("提交回刷任务失败: " + e.getMessage());
         }
-        return JsonResponse.fail("提交回刷任务失败");
     }
 
 

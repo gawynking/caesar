@@ -1,6 +1,7 @@
 package com.caesar.controller;
 
 import com.caesar.model.JsonResponse;
+import com.caesar.util.DateUtils;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
@@ -8,6 +9,8 @@ import javax.annotation.Resource;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Date;
+import java.text.ParseException;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -82,28 +85,6 @@ public class TaskWorkbenchController {
         } catch (Exception e) { return JsonResponse.fail("SQL 执行失败：" + e.getMessage()); }
     }
 
-    @GetMapping("/test-users")
-    public JsonResponse<List<Map<String, Object>>> testUsers(@RequestParam String taskName) {
-        if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
-        return JsonResponse.success(jdbc.queryForList("SELECT tu.id, u.id userId, u.username, tu.create_time createTime FROM caesar_task_test_user tu JOIN caesar_user u ON u.id=tu.user_id WHERE tu.task_name=? ORDER BY tu.id", taskName));
-    }
-
-    @PostMapping("/test-users")
-    public JsonResponse<String> addTestUser(@RequestBody Map<String, Object> body) {
-        String taskName = value(body, "taskName");
-        String username = value(body, "username");
-        if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
-        List<Integer> ids = jdbc.query("SELECT id FROM caesar_user WHERE username=?", (rs, row) -> rs.getInt(1), username);
-        if (ids.isEmpty()) return JsonResponse.fail("用户不存在");
-        jdbc.update("INSERT IGNORE INTO caesar_task_test_user(task_name,user_id) VALUES(?,?)", taskName, ids.get(0));
-        return JsonResponse.success("添加成功");
-    }
-
-    @DeleteMapping("/test-users/{id}")
-    public JsonResponse<String> deleteTestUser(@PathVariable long id, @RequestParam String taskName) {
-        return jdbc.update("DELETE FROM caesar_task_test_user WHERE id=? AND task_name=?", id, taskName) == 1 ? JsonResponse.success("移除成功") : JsonResponse.fail("测试用户不存在");
-    }
-
     @GetMapping("/runs")
     public JsonResponse<List<Map<String, Object>>> runs(@RequestParam String taskName) {
         if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
@@ -114,6 +95,70 @@ public class TaskWorkbenchController {
     public JsonResponse<String> runLog(@PathVariable long id, @RequestParam String taskName) {
         List<String> logs = jdbc.query("SELECT COALESCE(task_log,'') FROM caesar_task_execute_record WHERE id=? AND task_name=?", (rs, row) -> rs.getString(1), id, taskName);
         return logs.isEmpty() ? JsonResponse.fail("运行记录不存在") : JsonResponse.success(logs.get(0));
+    }
+
+    @GetMapping("/backfills/latest")
+    public JsonResponse<Map<String, Object>> latestBackfill(@RequestParam String taskName) {
+        if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
+        List<String> plans = jdbc.query("SELECT uuid FROM caesar_task_execute_plan WHERE task_name=? ORDER BY id DESC LIMIT 1", (rs, row) -> rs.getString(1), taskName);
+        return plans.isEmpty() ? JsonResponse.success(null) : backfillProgress(plans.get(0), taskName);
+    }
+
+    @GetMapping("/backfills/{uuid}")
+    public JsonResponse<Map<String, Object>> backfillProgress(@PathVariable String uuid, @RequestParam String taskName) {
+        if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
+        List<Map<String, Object>> plans = jdbc.queryForList("SELECT uuid,period,start_date startDate,end_date endDate,task_version version,environment,status,create_time createTime FROM caesar_task_execute_plan WHERE uuid=? AND task_name=?", uuid, taskName);
+        if (plans.isEmpty()) return JsonResponse.fail("回刷计划不存在");
+        Map<String, Object> progress = plans.get(0);
+        List<Map<String, Object>> totals = jdbc.queryForList("SELECT COUNT(*) submittedCount, COALESCE(SUM(CASE WHEN end_time IS NOT NULL THEN 1 ELSE 0 END),0) completedCount, COALESCE(SUM(CASE WHEN end_time IS NOT NULL AND is_success=1 THEN 1 ELSE 0 END),0) successCount, COALESCE(SUM(CASE WHEN end_time IS NOT NULL AND is_success=0 THEN 1 ELSE 0 END),0) failedCount, COALESCE(SUM(CASE WHEN end_time IS NULL THEN 1 ELSE 0 END),0) runningCount FROM caesar_task_execute_record WHERE plan_uuid=? AND task_name=?", uuid, taskName);
+        List<Map<String, Object>> records = jdbc.queryForList("SELECT id,parameter,begin_time beginTime,end_time endTime,is_success isSuccess FROM caesar_task_execute_record WHERE plan_uuid=? AND task_name=? ORDER BY id", uuid, taskName);
+        int total = expectedBackfillCount(String.valueOf(progress.get("period")), String.valueOf(progress.get("startDate")), String.valueOf(progress.get("endDate")));
+        Map<String, Object> counts = totals.get(0);
+        int completed = ((Number) counts.get("completedCount")).intValue();
+        progress.put("totalCount", total);
+        progress.put("submittedCount", counts.get("submittedCount"));
+        progress.put("completedCount", completed);
+        progress.put("successCount", counts.get("successCount"));
+        progress.put("failedCount", counts.get("failedCount"));
+        progress.put("runningCount", counts.get("runningCount"));
+        progress.put("percent", total == 0 ? 0 : Math.min(100, completed * 100 / total));
+        progress.put("cycles", buildBackfillCycles(String.valueOf(progress.get("period")), String.valueOf(progress.get("startDate")), String.valueOf(progress.get("endDate")), records));
+        return JsonResponse.success(progress);
+    }
+
+    private List<Map<String, Object>> buildBackfillCycles(String period, String start, String end, List<Map<String, Object>> records) {
+        try {
+            Date cursor = DateUtils.dateParse(start, "yyyy-MM-dd");
+            Date last = DateUtils.dateParse(end, "yyyy-MM-dd");
+            List<Map<String, Object>> cycles = new ArrayList<>();
+            int index = 0;
+            while (DateUtils.dateCompare(cursor, last) <= 0 && index < 10000) {
+                Map<String, Object> cycle = new LinkedHashMap<>();
+                cycle.put("cycleDate", DateUtils.dateFormat(cursor, "yyyy-MM-dd"));
+                if (index < records.size()) cycle.putAll(records.get(index));
+                Object endTime = cycle.get("endTime");
+                Object id = cycle.get("id");
+                Object success = cycle.get("isSuccess");
+                cycle.put("cycleStatus", id == null ? "QUEUED" : endTime == null ? "RUNNING" : success != null && Integer.parseInt(success.toString()) == 1 ? "SUCCESS" : "FAILED");
+                cycles.add(cycle);
+                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : DateUtils.addMonth(cursor, 1);
+                index++;
+            }
+            return cycles;
+        } catch (ParseException e) { throw new IllegalArgumentException("回刷计划日期格式无效", e); }
+    }
+
+    private int expectedBackfillCount(String period, String start, String end) {
+        try {
+            Date cursor = DateUtils.dateParse(start, "yyyy-MM-dd");
+            Date last = DateUtils.dateParse(end, "yyyy-MM-dd");
+            int count = 0;
+            while (DateUtils.dateCompare(cursor, last) <= 0 && count < 10000) {
+                count++;
+                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : DateUtils.addMonth(cursor, 1);
+            }
+            return count;
+        } catch (ParseException e) { throw new IllegalArgumentException("回刷计划日期格式无效", e); }
     }
 
     @GetMapping("/dqc")
