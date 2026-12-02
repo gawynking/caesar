@@ -7,10 +7,6 @@
       <div class="layout-resizer" :class="{ 'is-dragging': resizingAside }" role="separator" aria-orientation="vertical" aria-label="调整侧边栏宽度" @mousedown="startAsideResize" @touchstart.prevent="startAsideResize"><span></span></div>
       <Main :current-module="currentModule" :selection="selection" />
     </div>
-    <div class="home-statusbar">
-      <span><i class="el-icon-success"></i> 系统运行正常</span>
-      <span>Caesar 数据开发平台</span>
-    </div>
   </div>
 </template>
 
@@ -58,9 +54,4 @@ export default {
 .layout-resizer:hover span, .layout-resizer.is-dragging span { width: 3px; background: var(--caesar-brand); }
 .home-workspace.is-resizing { user-select: none; cursor: col-resize; }
 :global(body.is-resizing-aside), :global(body.is-resizing-aside *) { cursor: col-resize !important; user-select: none !important; }
-.home-statusbar { height: 28px; flex: 0 0 28px; padding: 0 18px; display: flex; align-items: center; justify-content: space-between; color: #94a3b8; background: #fff; border-top: 1px solid var(--caesar-border); font-size: 12px; }
-.home-statusbar i { color: #22c55e; margin-right: 5px; }
-@media (max-width: 768px) {
-  .home-statusbar { display: none; }
-}
 </style>

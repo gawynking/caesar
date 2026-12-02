@@ -25,6 +25,9 @@ public interface TaskExecuteMapper extends BaseMapper<CaesarTaskExecuteRecord> {
     @Select("select id from caesar_task_execute_record where task_id = #{taskId} and environment = #{environment} and uuid = #{uuid}")
     int findIdFromUUID(CaesarTaskExecuteRecord taskExecuteRecord);
 
+    @Select("select * from caesar_task_execute_record where uuid = #{uuid} order by id desc limit 1")
+    CaesarTaskExecuteRecord findByUUID(String uuid);
+
     @Select("select max(1)\n" +
             "from caesar_task_test_case\n" +
             "where test_result = 1 \n" +

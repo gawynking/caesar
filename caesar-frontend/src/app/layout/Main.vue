@@ -61,6 +61,6 @@ export default {
 .param-name { color: #2563eb; background: #eff6ff; padding: 3px 6px; border-radius: 4px; font-size: 12px; }
 .param-example { color: #475569; background: #f1f5f9; padding: 3px 6px; border-radius: 4px; font-size: 12px; }
 .params-dialog ::v-deep .el-dialog { max-width: calc(100vw - 32px); }
-.main-content { min-height: 0; flex: 1; padding: 0; overflow: auto; }
+.main-content { min-width: 0; min-height: 0; flex: 1; padding: 0; overflow: hidden; }
 @media (max-width: 768px) { .main-content { padding: 0; } }
 </style>

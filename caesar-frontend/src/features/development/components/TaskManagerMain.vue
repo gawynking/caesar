@@ -24,7 +24,7 @@
         <section v-if="isRealtimeDemo" class="realtime-workbench">
             <el-tabs value="realtime-task" type="card" closable class="realtime-tabs" @tab-remove="closeRealtimeTask">
                 <el-tab-pane :label="realtimeTask ? realtimeTask.taskName : activeTask" name="realtime-task">
-                    <el-tabs v-model="realtimeActiveTab" class="indented-tab" @tab-click="syncRealtimeConfig">
+                    <el-tabs v-model="realtimeActiveTab" class="indented-tab" :class="{ 'code-tab-active': realtimeActiveTab === 'realtime-develop' }" @tab-click="syncRealtimeConfig">
                         <el-tab-pane label="数据开发" name="realtime-develop">
                             <task-code-workspace
                                 v-model="realtimeCode"
@@ -36,10 +36,12 @@
                                 :maximized="editorMaximized"
                                 :can-edit="!!realtimeTask"
                                 :can-save="!!realtimeTask && realtimeHasChanges"
-                                :can-test="!!realtimeTask && !realtimeHasChanges"
+                                :can-test="!!realtimeTask && !realtimeBusy && !!realtimeCode.trim()"
                                 :can-publish="!!realtimeTask && !realtimeHasChanges && !realtimeBusy"
                                 realtime
                                 :status="realtimeStatus"
+                                :execution-log="realtimeExecutionLog"
+                                :execution-state="realtimeExecutionState"
                                 allow-compare
                                 @version-change="selectRealtimeVersion"
                                 @toggle-edit="realtimeReadOnly = !realtimeReadOnly"
@@ -73,7 +75,7 @@
         <el-tabs v-else-if="editableTabs.length > 0" v-model="editableTabsValue" type="card" closable @tab-remove="removeTab">
             <el-tab-pane v-for="(item, index) in editableTabs" :key="item.name" :label="item.title" :name="item.name">
 
-                <el-tabs v-model="item.activeName" class="indented-tab">
+                <el-tabs v-model="item.activeName" class="indented-tab" :class="{ 'code-tab-active': item.activeName === 'data-develop' }">
                     <el-tab-pane label="数据开发" name="data-develop">
                         <task-code-workspace
                             v-model="item.dataDevelop.codeArea"
@@ -82,8 +84,11 @@
                             :editor-options="editorOptions"
                             :read-only="item.dataDevelop.isCodeAreaReadOnly"
                             :maximized="editorMaximized && editableTabsValue === item.name"
+                            :busy="item.dataDevelop.isExecuting"
+                            :execution-log="item.dataDevelop.logArea"
+                            :execution-state="item.dataDevelop.executionState"
                             :can-save="!item.dataDevelop.isCodeAreaReadOnly"
-                            :can-test="item.dataDevelop.codeArea === item.taskInfo.taskScript"
+                            :can-test="!item.dataDevelop.isExecuting && !!item.dataDevelop.codeArea.trim()"
                             :can-publish="item.dataDevelop.codeArea === item.taskInfo.taskScript"
                             show-version-status
                             allow-compare
@@ -116,14 +121,6 @@
             </el-tab-pane>
 
         </el-tabs>
-        <el-dialog :visible.sync="dialogVisible" title="测试任务">
-            <el-form :model="form">
-                <el-form-item label="回刷周期"><el-select v-model="form.period" placeholder="请选择回刷周期"><el-option label="按日" value="day" /><el-option label="按月" value="month" /></el-select></el-form-item>
-                <el-form-item label="开始日期"><el-date-picker v-model="form.startDate" type="date" placeholder="选择开始日期" /></el-form-item>
-                <el-form-item label="结束日期"><el-date-picker v-model="form.endDate" type="date" placeholder="选择结束日期" /></el-form-item>
-            </el-form>
-            <div slot="footer" class="dialog-footer"><el-button @click="dialogVisible = false">取消</el-button><el-button type="primary" @click="submitRefresh">开始测试</el-button></div>
-        </el-dialog>
         <el-dialog title="代码上线变更理由" :visible.sync="publishDialogVisible" width="30%">
             <el-form :model="publishForm"><el-form-item label="变更理由"><el-input v-model="publishForm.reason" type="textarea" rows="4" /></el-form-item></el-form>
             <div slot="footer" class="dialog-footer"><el-button @click="publishDialogVisible = false">取消</el-button><el-button type="primary" @click="handlePublish">确认</el-button></div>
@@ -138,7 +135,6 @@
 </template>
 
 <script>
-import moment from 'moment-timezone';
 import TaskCodeWorkspace from './TaskCodeWorkspace.vue';
 import TaskVersionCompareDialog from './TaskVersionCompareDialog.vue';
 import TaskWorkbenchPanel from './TaskWorkbenchPanel.vue';
@@ -169,6 +165,8 @@ export default {
             realtimeReadOnly: true,
             realtimeBusy: false,
             realtimeStatus: '',
+            realtimeExecutionLog: '',
+            realtimeExecutionState: '',
             realtimeCompareVisible: false,
             realtimePublishDialog: false,
             realtimePublishReason: '',
@@ -177,13 +175,6 @@ export default {
             editableTabs: [],
             versionCompareVisible: false,
             versionCompareTask: null,
-            environment: '',
-            dialogVisible: false,
-            form: {
-                period: '',
-                startDate: '',
-                endDate: ''
-            },
             publishDialogVisible: false,
             publishForm: {
                 reason: ''
@@ -255,6 +246,8 @@ export default {
             this.realtimeVersions = [];
             this.realtimeCode = '';
             this.realtimeStatus = '';
+            this.realtimeExecutionLog = '';
+            this.realtimeExecutionState = '';
             this.$router.push({ name: 'Workspace', params: { module: 'tasks' } });
         },
         toggleEditorMaximize() { this.editorMaximized = !this.editorMaximized; },
@@ -266,6 +259,8 @@ export default {
             this.realtimeCode = task.taskScript || '';
             this.realtimeReadOnly = true;
             this.realtimeStatus = '';
+            this.realtimeExecutionLog = '';
+            this.realtimeExecutionState = '';
             this.syncRealtimeConfig();
         },
         syncRealtimeConfig() {
@@ -285,6 +280,8 @@ export default {
             this.realtimeCode = selected.taskScript || '';
             this.realtimeReadOnly = true;
             this.realtimeStatus = '';
+            this.realtimeExecutionLog = '';
+            this.realtimeExecutionState = '';
             this.syncRealtimeConfig();
         },
         async saveRealtimeVersion() {
@@ -311,17 +308,25 @@ export default {
             finally { this.realtimeBusy = false; }
         },
         async testRealtimeVersion() {
-            if (!this.realtimeTask || this.realtimeHasChanges) return;
+            if (!this.realtimeTask || !this.realtimeCode.trim() || this.realtimeBusy) return;
             this.realtimeBusy = true;
-            this.realtimeStatus = '正在测试已保存的版本…';
+            this.realtimeStatus = '';
+            this.realtimeExecutionLog = '';
+            this.realtimeExecutionState = '执行中';
             try {
                 const response = await developmentApi.execute({
-                    taskName: this.realtimeTask.taskName, version: this.realtimeTask.version, environment: 'test'
+                    taskName: this.realtimeTask.taskName, version: this.realtimeTask.version,
+                    environment: 'test', taskScript: this.realtimeCode
                 });
-                if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '测试失败');
-                this.realtimeStatus = `版本 ${this.realtimeTask.version} 测试通过`;
-                this.$message.success('测试通过');
-            } catch (error) { this.realtimeStatus = '测试失败，请检查 Flink 环境和任务配置'; this.$message.error(error.message || '测试失败'); }
+                if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '测试请求失败');
+                const record = response.data.data.items;
+                this.realtimeExecutionLog = record.taskLog || '';
+                const succeeded = Number(record.isSuccess) === 1;
+                this.realtimeExecutionState = succeeded ? '执行成功' : '执行失败';
+            } catch (error) {
+                this.realtimeExecutionState = '执行失败';
+                this.realtimeExecutionLog = error.response && error.response.data && error.response.data.message || error.message || '测试请求失败';
+            }
             finally { this.realtimeBusy = false; }
         },
         async publishRealtimeVersion() {
@@ -470,66 +475,30 @@ export default {
             currentTab.dataDevelop.codeArea = code
         },
         async handleExecute(environment) {
-            this.dialogVisible = true;
-            this.environment = environment;
-        },
-        validateForm() {
-            if (!this.form.period || !this.form.startDate || !this.form.endDate) {
-                this.$message.error('请完整填写表单');
-                return false;
-            }
-
-            const start = new Date(this.form.startDate);
-            const end = new Date(this.form.endDate);
-
-            if (end < start) {
-                this.$message.error('结束日期不能小于开始日期');
-                return false;
-            }
-
-            if (this.form.period === 'month') {
-                if (start.getDate() !== end.getDate()) {
-                    this.$message.error('对于月粒度，开始日期和结束日期的日必须相同');
-                    return false;
-                }
-            }
-
-            return true;
-        },
-        async submitRefresh() {
-            if (!this.validateForm()) {
-                return;
-            }
-
+            const currentTab = this.editableTabs.find(tab => tab.name === this.editableTabsValue);
+            if (!currentTab || currentTab.dataDevelop.isExecuting) return;
+            const workspace = currentTab.dataDevelop;
+            workspace.isExecuting = true;
+            workspace.executionState = '执行中';
+            workspace.logArea = '';
+            await this.$nextTick();
             try {
-                const format = 'YYYY-MM-DD';
-                const timezone = 'Asia/Shanghai';
-                const startDate = moment(this.form.startDate).tz(timezone).format(format);
-                const endDate = moment(this.form.endDate).tz(timezone).format(format);
-
-                const currentTab = this.editableTabs.find(tab => tab.name === this.editableTabsValue);
-                const requestData = {
-                    version: currentTab.taskInfo.version,
+                const response = await developmentApi.execute({
                     taskName: currentTab.taskInfo.taskName,
-                    environment: this.environment,
-                    period: this.form.period,
-                    startDate: startDate,
-                    endDate: endDate,
-                    username: this.loginUser
-                }
-                const response = await developmentApi.refresh(requestData);
-                if (response.data.status === 'success') {
-                    this.$message.success('测试请求已提交');
-                } else {
-                    this.$message.error(response.data.message || '测试请求失败');
-                }
+                    version: currentTab.taskInfo.version,
+                    environment,
+                    taskScript: workspace.codeArea
+                });
+                if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '测试请求失败');
+                const record = response.data.data.items;
+                workspace.logArea = record.taskLog || '';
+                const succeeded = Number(record.isSuccess) === 1;
+                workspace.executionState = succeeded ? '执行成功' : '执行失败';
             } catch (error) {
-                this.$message.error('测试请求失败');
+                workspace.executionState = '执行失败';
+                workspace.logArea = error.response && error.response.data && error.response.data.message || error.message || '测试请求失败';
             } finally {
-                this.dialogVisible = false;
-                this.form.period = '';
-                this.form.startDate = '';
-                this.form.endDate = '';
+                workspace.isExecuting = false;
             }
         },
         showPublishDialog() {
@@ -626,4 +595,17 @@ export default {
 .realtime-tabs ::v-deep > .el-tabs__content { padding-top: 0; }
 .realtime-tabs .indented-tab ::v-deep > .el-tabs__content { padding-top: 0; }
 .realtime-config-page { min-height: 420px; padding: 18px 20px; background: transparent; }
+.task-manager-main,.task-manager-main > .el-tabs,.realtime-workbench,.realtime-tabs,.indented-tab{min-height:0;height:100%}
+.realtime-tabs{display:flex;flex-direction:column}
+.indented-tab{display:flex;flex-direction:column}
+.task-manager-main > .el-tabs ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.task-manager-main > .el-tabs ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
+.task-manager-main > .el-tabs ::v-deep > .el-tabs__content > .el-tab-pane > .el-tabs{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
+.indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;overflow:auto}
+.indented-tab ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0}
+.indented-tab.code-tab-active ::v-deep > .el-tabs__content{overflow:hidden}
+.realtime-tabs ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.realtime-tabs ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
+.realtime-tabs .indented-tab{display:flex;flex-direction:column}
+.realtime-tabs .indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;overflow:hidden}
 </style>

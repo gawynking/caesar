@@ -12,6 +12,8 @@ export function createOfflineTaskTab(taskInfo, versionsInfo, title, name) {
       language: 'sql',
       codeArea: taskInfo.taskScript || '',
       logArea: '',
+      executionState: '',
+      isExecuting: false,
       isCodeAreaReadOnly: true,
       isVisibleLogging: true
     },

@@ -74,6 +74,9 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
 
         CaesarTask caesarTask = taskMapper.getTaskInfoFromId(taskExecuteRecordDto.getTaskId());
         if (caesarTask == null) return false;
+        if (taskExecuteRecordDto.getTaskScript() != null) {
+            caesarTask.setTaskScript(taskExecuteRecordDto.getTaskScript());
+        }
         TaskInfo task = TaskUtils.generalTaskInfo(taskExecuteRecordDto, caesarTask);
         if (task == null) return false;
 
@@ -149,6 +152,11 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
         return taskExecuteRecord.getIsSuccess() == 1;
     }
 
+    @Override
+    public CaesarTaskExecuteRecord getExecuteRecord(String uuid) {
+        return taskExecuteMapper.findByUUID(uuid);
+    }
+
 
     @Override
     public Boolean refresh(List<CaesarTaskExecuteRecordDto> taskExecuteRecordDtos) {
@@ -192,13 +200,15 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
     }
 
     private boolean isSuccessful(ExecutionResult<ShellTask> result) {
-        return result != null && result.isSuccess() && result.getData() != null
-                && result.getData().getStatus() != null && result.getData().getStatus().isSuccess();
+        if (result == null || !result.isSuccess()) return false;
+        ShellTask task = result.getData();
+        return task == null || task.getStatus() != null && task.getStatus().isSuccess();
     }
 
     private String executionLog(ExecutionResult<ShellTask> result, ShellTask task) {
         String log = task != null && task.getExecutionLog() != null ? task.getExecutionLog()
                 : result == null ? "执行未返回结果" : result.getMessage();
+        if ((log == null || log.trim().isEmpty()) && task != null) log = task.getOutput();
         if (log == null) log = "";
         return log.length() > 1000000 ? log.substring(0, 1000000) : log;
     }

@@ -2,6 +2,7 @@ package com.caesar.controller;
 
 import com.alibaba.fastjson.JSONObject;
 import com.caesar.entity.CaesarTaskExecutePlan;
+import com.caesar.entity.CaesarTaskExecuteRecord;
 import com.caesar.entity.dto.CaesarGroupServiceDto;
 import com.caesar.entity.dto.CaesarTaskDto;
 import com.caesar.entity.dto.CaesarTaskExecuteRecordDto;
@@ -15,6 +16,7 @@ import com.caesar.entity.vo.request.TaskRefreshVo;
 import com.caesar.entity.vo.response.CaesarTaskVersionVo;
 import com.caesar.entity.vo.response.MenuDbs;
 import com.caesar.entity.vo.response.ScheduleInfoVo;
+import com.caesar.entity.vo.response.TaskExecutionLogVo;
 import com.caesar.enums.EngineEnum;
 import com.caesar.model.JsonResponse;
 import com.caesar.model.MenuModel;
@@ -253,20 +255,31 @@ public class DevelopCenterController {
 
 
     @PostMapping("/execute")
-    public JsonResponse<String> execute(@RequestBody TaskExecuteVo taskExecuteVo) {
+    public JsonResponse<TaskExecutionLogVo> execute(@RequestBody TaskExecuteVo taskExecuteVo) {
         try {
             CaesarTaskExecuteRecordDto taskExecuteRecordDto = new CaesarTaskExecuteRecordDto();
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(taskExecuteVo.getTaskName(), taskExecuteVo.getVersion());
+            if (currentTaskInfo == null) return JsonResponse.fail("任务版本不存在");
             taskExecuteRecordDto.setTaskId(currentTaskInfo.getId());
             taskExecuteRecordDto.setEnvironment(taskExecuteVo.getEnvironment());
+            taskExecuteRecordDto.setTaskScript(taskExecuteVo.getTaskScript());
             taskExecuteRecordDto.setParameter("{}");
             taskExecuteRecordDto.setPeriod("day");
             taskExecuteRecordDto.setUuid(UUID.randomUUID().toString().replace("-", ""));
             taskExecuteRecordDto.setPlanUuid(taskExecuteRecordDto.getUuid());
-            if (Boolean.TRUE.equals(taskExecuteService.execute(taskExecuteRecordDto))) {
-                return JsonResponse.success("执行成功");
+            taskExecuteService.execute(taskExecuteRecordDto);
+            CaesarTaskExecuteRecord executeRecord = taskExecuteService.getExecuteRecord(taskExecuteRecordDto.getUuid());
+            if (executeRecord != null) {
+                TaskExecutionLogVo result = new TaskExecutionLogVo();
+                result.setTaskName(executeRecord.getTaskName());
+                result.setEnvironment(executeRecord.getEnvironment());
+                result.setIsSuccess(executeRecord.getIsSuccess());
+                result.setTaskLog(executeRecord.getTaskLog());
+                result.setBeginTime(executeRecord.getBeginTime());
+                result.setEndTime(executeRecord.getEndTime());
+                return JsonResponse.success(result);
             }
-            return JsonResponse.fail("执行失败，请检查任务脚本和执行环境");
+            return JsonResponse.fail("执行未生成日志记录，请检查任务脚本和执行环境");
         } catch (Exception e) {
             e.printStackTrace();
         }

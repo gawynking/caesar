@@ -20,6 +20,7 @@ public class CaesarTaskExecuteRecordDto {
     // JSON结构
     String parameter;
     String period;
+    String taskScript;
 
     // 过程属性
     int userId;
