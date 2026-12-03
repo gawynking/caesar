@@ -207,7 +207,6 @@ export default {
     deleteDatasource(id) {
       systemApi.deleteDatasource({ id })
         .then(response => {
-          this.datasources = this.datasources.filter(datasource => datasource.id !== id);
           this.$message.success('删除数据源成功');
           this.fetchDatasources();
         })

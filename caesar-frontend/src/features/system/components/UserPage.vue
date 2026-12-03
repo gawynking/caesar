@@ -124,10 +124,8 @@ import { authApi } from '@/features/auth/services/authApi';
       addUser() {
         this.$refs.addForm.validate((valid) => {
           if (valid) {
-            // 发送添加用户请求给后端，这里假设使用axios库发送请求
             systemApi.addUser(this.addForm)
               .then(response => {
-                this.users.push(response.data); // 添加成功后更新页面数据
                 this.addDialogVisible = false; // 关闭对话框
                 this.fetchUsers();
                 this.$message.success('添加用户成功');
@@ -144,7 +142,6 @@ import { authApi } from '@/features/auth/services/authApi';
       },
       // 激活用户
       activateUser(id) {
-        // 发送激活用户请求给后端，这里假设使用axios库发送请求
         systemApi.activateUser({ id })
           .then(response => {
             this.fetchUsers();
@@ -169,10 +166,8 @@ import { authApi } from '@/features/auth/services/authApi';
       },
       // 删除用户
       deleteUser(id) {
-        // 发送删除用户请求给后端，这里假设使用axios库发送请求
         systemApi.deleteUser({ id })
           .then(response => {
-            this.users = this.users.filter(user => user.id !== id); // 删除成功后更新页面数据
             this.$message.success('删除用户成功');
             this.fetchUsers();
           })

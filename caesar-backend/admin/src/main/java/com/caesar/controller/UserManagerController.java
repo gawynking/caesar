@@ -53,7 +53,7 @@ public class UserManagerController {
         return JsonResponse.fail("获取用户列表失败");
     }
 
-    @GetMapping("/activatedUser")
+    @RequestMapping(value = "/activatedUser", method = {RequestMethod.GET, RequestMethod.PATCH})
     public JsonResponse<String> activatedUser(@RequestParam int id){
         try {
             Boolean flag = userService.activatedUser(id);
@@ -66,7 +66,7 @@ public class UserManagerController {
         return JsonResponse.fail("激活用户失败");
     }
 
-    @GetMapping("/deleteUser")
+    @RequestMapping(value = "/deleteUser", method = {RequestMethod.GET, RequestMethod.DELETE})
     public JsonResponse<String> delete(@RequestParam int id){
         try {
             boolean flag1 = userService.delete(id);

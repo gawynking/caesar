@@ -79,7 +79,7 @@ public class ScheduleCenterController {
     }
 
 
-    @GetMapping("/deleteScheduleCluster")
+    @RequestMapping(value = "/deleteScheduleCluster", method = {RequestMethod.GET, RequestMethod.DELETE})
     public JsonResponse<String> deleteScheduleCluster(@RequestParam int id){
         try {
             boolean isRemove = scheduleClusterService.removeById(id);

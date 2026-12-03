@@ -28,11 +28,11 @@
         <div class="section-title"><span class="section-icon"><i class="el-icon-refresh"></i></span><div><h3>Checkpoint 与状态</h3><p>一致性、快照周期和状态存储</p></div></div>
         <div class="field-grid">
           <el-form-item label="Checkpoint 间隔（秒）"><el-input-number v-model="form.checkpointInterval" :min="1" :max="86400" controls-position="right" style="width:100%" @change="applyForm" /></el-form-item>
-          <el-form-item label="一致性语义"><el-select v-model="form.checkpointMode" style="width:100%" @change="applyForm"><el-option label="Exactly-once" value="EXACTLY_ONCE" /><el-option label="At-least-once" value="AT_LEAST_ONCE" /></el-select></el-form-item>
+          <el-form-item label="一致性语义"><el-select v-model="form.checkpointMode" style="width:100%" @change="applyForm"><el-option v-for="option in checkpointModes" :key="option.value" :label="option.label" :value="option.value" /></el-select></el-form-item>
           <el-form-item label="Checkpoint 超时（秒）"><el-input-number v-model="form.checkpointTimeout" :min="1" :max="86400" controls-position="right" style="width:100%" @change="applyForm" /></el-form-item>
           <el-form-item label="最小间隔（秒）"><el-input-number v-model="form.checkpointMinPause" :min="0" :max="86400" controls-position="right" style="width:100%" @change="applyForm" /></el-form-item>
           <el-form-item label="最大并发快照"><el-input-number v-model="form.maxConcurrentCheckpoints" :min="1" :max="10" controls-position="right" style="width:100%" @change="applyForm" /></el-form-item>
-          <el-form-item label="状态后端"><el-select v-model="form.stateBackend" style="width:100%" @change="applyForm"><el-option label="HashMap（内存）" value="hashmap" /><el-option label="RocksDB" value="rocksdb" /></el-select></el-form-item>
+          <el-form-item label="状态后端"><el-select v-model="form.stateBackend" style="width:100%" @change="applyForm"><el-option v-for="option in stateBackends" :key="option.value" :label="option.label" :value="option.value" /></el-select></el-form-item>
           <el-form-item label="Checkpoint 存储路径" class="field-wide"><el-input v-model="form.checkpointDir" placeholder="如 hdfs:///flink/checkpoints 或 s3://bucket/checkpoints" @change="applyForm" /></el-form-item>
           <el-form-item label="Savepoint 路径" class="field-wide"><el-input v-model="form.savepointDir" placeholder="可选，配置持久化 Savepoint 目录" @change="applyForm" /></el-form-item>
         </div>
@@ -41,7 +41,7 @@
       <section class="config-section recovery-section">
         <div class="section-title"><span class="section-icon"><i class="el-icon-warning-outline"></i></span><div><h3>故障恢复</h3><p>任务失败后的自动重启行为</p></div></div>
         <div class="field-grid">
-          <el-form-item label="重启策略"><el-select v-model="form.restartStrategy" style="width:100%" @change="applyForm"><el-option label="固定间隔重启" value="fixed-delay" /><el-option label="失败率重启" value="failure-rate" /><el-option label="不自动重启" value="none" /></el-select></el-form-item>
+          <el-form-item label="重启策略"><el-select v-model="form.restartStrategy" style="width:100%" @change="applyForm"><el-option v-for="option in restartStrategies" :key="option.value" :label="option.label" :value="option.value" /></el-select></el-form-item>
           <el-form-item v-if="form.restartStrategy === 'fixed-delay'" label="最大重启次数"><el-input-number v-model="form.restartAttempts" :min="1" :max="1000" controls-position="right" style="width:100%" @change="applyForm" /></el-form-item>
           <el-form-item v-if="form.restartStrategy === 'fixed-delay'" label="重启间隔（秒）"><el-input-number v-model="form.restartDelay" :min="1" :max="86400" controls-position="right" style="width:100%" @change="applyForm" /></el-form-item>
         </div>
@@ -54,7 +54,6 @@
 
 <script>
 import { developmentApi } from '../services/developmentApi';
-import { applyRealtimeConfig, parseRealtimeConfig } from '../domain/realtimeConfig';
 
 export default {
   name: 'RealtimeConfigPanel',
@@ -63,10 +62,9 @@ export default {
     script: { type: String, default: '' }, task: { type: Object, default: null },
     busy: { type: Boolean, default: false }, hasChanges: { type: Boolean, default: false }
   },
-  data() { return { loading: false, loadError: '', clusters: [], form: parseRealtimeConfig(this.script) }; },
+  data() { return { loading: false, loadError: '', clusters: [], stateBackends: [], checkpointModes: [], restartStrategies: [], form: {}, parseRequestId: 0, applyRequestId: 0, lastAppliedScript: null, clusterSelectionChanged: false }; },
   watch: {
-    script(value) { this.form = parseRealtimeConfig(value, this.clusters); },
-    clusters() { this.form = parseRealtimeConfig(this.script, this.clusters); }
+    script(value) { if (value !== this.lastAppliedScript) this.syncScript(value); }
   },
   created() { this.loadOptions(); },
   methods: {
@@ -77,18 +75,41 @@ export default {
         if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '实时运行配置读取失败');
         const payload = response.data.data && response.data.data.items;
         this.clusters = (payload && payload.clusters) || [];
+        this.stateBackends = (payload && payload.stateBackends) || [];
+        this.checkpointModes = (payload && payload.checkpointModes) || [];
+        this.restartStrategies = (payload && payload.restartStrategies) || [];
         this.loadError = '';
+        await this.syncScript(this.script);
       } catch (error) { this.loadError = error.message || '实时运行配置读取失败'; }
       finally { this.loading = false; }
     },
     applyCluster() {
-      const cluster = this.clusters.find(item => String(item.id) === String(this.form.clusterId));
-      this.form.executionTarget = cluster ? cluster.target : '';
-      this.form.restAddress = cluster ? cluster.address : '';
-      this.form.restPort = cluster ? cluster.port : null;
+      this.clusterSelectionChanged = true;
       this.applyForm();
     },
-    applyForm() { this.$emit('input', applyRealtimeConfig(this.script, this.form)); }
+    async syncScript(script) {
+      const requestId = ++this.parseRequestId;
+      try {
+        const response = await developmentApi.parseRealtimeConfig(script || '');
+        if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '实时运行参数解析失败');
+        if (requestId === this.parseRequestId) this.form = response.data.data && response.data.data.items || {};
+      } catch (error) {
+        if (requestId === this.parseRequestId) this.loadError = error.message || '实时运行参数解析失败';
+      }
+    },
+    async applyForm() {
+      const requestId = ++this.applyRequestId;
+      try {
+        const response = await developmentApi.applyRealtimeConfig(this.script || '', { ...this.form, clusterSelectionChanged: this.clusterSelectionChanged });
+        if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '实时运行参数保存失败');
+        const updatedScript = response.data.data && response.data.data.items;
+        if (requestId === this.applyRequestId && typeof updatedScript === 'string') {
+          this.lastAppliedScript = updatedScript;
+          this.clusterSelectionChanged = false;
+          this.$emit('input', updatedScript);
+        }
+      } catch (error) { this.$message.error(error.message || '实时运行参数更新失败'); }
+    }
   }
 };
 </script>

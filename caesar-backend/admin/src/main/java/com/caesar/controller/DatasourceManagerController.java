@@ -40,7 +40,7 @@ public class DatasourceManagerController {
         return JsonResponse.fail("添加数据源信息失败");
     }
 
-    @GetMapping("/deleteDatasource")
+    @RequestMapping(value = "/deleteDatasource", method = {RequestMethod.GET, RequestMethod.DELETE})
     public JsonResponse<String> deleteDatasource(@RequestParam int id){
         try {
             if (datasourceService.deleteDatasource(id)) {

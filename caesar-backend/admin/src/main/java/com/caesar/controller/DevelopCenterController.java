@@ -38,6 +38,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.logging.Logger;
 
 
@@ -65,9 +67,162 @@ public class DevelopCenterController {
             }
         }
         result.put("clusters", clusters);
-        result.put("stateBackends", java.util.Arrays.asList("hashmap", "rocksdb"));
-        result.put("checkpointModes", java.util.Arrays.asList("EXACTLY_ONCE", "AT_LEAST_ONCE"));
+        result.put("stateBackends", java.util.Arrays.asList(option("hashmap", "HashMap（内存）"), option("rocksdb", "RocksDB")));
+        result.put("checkpointModes", java.util.Arrays.asList(option("EXACTLY_ONCE", "Exactly-once"), option("AT_LEAST_ONCE", "At-least-once")));
+        result.put("restartStrategies", java.util.Arrays.asList(option("fixed-delay", "固定间隔重启"), option("failure-rate", "失败率重启"), option("none", "不自动重启")));
         return JsonResponse.success(result);
+    }
+
+    private Map<String, String> option(String value, String label) {
+        Map<String, String> option = new LinkedHashMap<>();
+        option.put("value", value);
+        option.put("label", label);
+        return option;
+    }
+
+    @PostMapping("/parseRealtimeConfig")
+    public JsonResponse<Map<String, Object>> parseRealtimeConfig(@RequestBody Map<String, Object> body) {
+        try {
+            String taskScript = body == null ? null : String.valueOf(body.get("taskScript"));
+            if (taskScript == null || "null".equals(taskScript)) return JsonResponse.fail("任务代码不能为空");
+            Map<String, String> params = TemplateUtils.transformSqlTemplate(taskScript).getEngineParams();
+            Map<String, Object> config = new LinkedHashMap<>();
+            config.put("parallelism", integerParam(params, "parallelism.default", null));
+            config.put("checkpointInterval", durationSeconds(params, "execution.checkpointing.interval"));
+            config.put("checkpointMode", params.get("execution.checkpointing.mode"));
+            config.put("checkpointTimeout", durationSeconds(params, "execution.checkpointing.timeout"));
+            config.put("checkpointMinPause", durationSeconds(params, "execution.checkpointing.min-pause"));
+            config.put("maxConcurrentCheckpoints", integerParam(params, "execution.checkpointing.max-concurrent-checkpoints", null));
+            config.put("stateBackend", params.get("state.backend"));
+            config.put("checkpointDir", params.get("state.checkpoints.dir"));
+            config.put("savepointDir", params.get("state.savepoints.dir"));
+            config.put("restartStrategy", params.get("restart-strategy.type"));
+            config.put("restartAttempts", integerParam(params, "restart-strategy.fixed-delay.attempts", null));
+            config.put("restartDelay", durationSeconds(params, "restart-strategy.fixed-delay.delay"));
+            config.put("executionTarget", params.get("execution.target"));
+            config.put("restAddress", params.get("rest.address"));
+            config.put("restPort", integerParam(params, "rest.port", null));
+            config.put("clusterId", findClusterId(params));
+            return JsonResponse.success(config);
+        } catch (Exception e) {
+            return JsonResponse.fail("实时运行参数解析失败：" + e.getMessage());
+        }
+    }
+
+    @PostMapping("/applyRealtimeConfig")
+    public JsonResponse<String> applyRealtimeConfig(@RequestBody Map<String, Object> body) {
+        try {
+            if (body == null || body.get("taskScript") == null || !(body.get("config") instanceof Map)) {
+                return JsonResponse.fail("实时运行参数不完整");
+            }
+            String taskScript = String.valueOf(body.get("taskScript"));
+            Map<?, ?> config = (Map<?, ?>) body.get("config");
+            Map<String, Object> values = new LinkedHashMap<>();
+            values.put("parallelism.default", config.get("parallelism"));
+            values.put("execution.checkpointing.interval", withSeconds(config.get("checkpointInterval")));
+            values.put("execution.checkpointing.mode", config.get("checkpointMode"));
+            values.put("execution.checkpointing.timeout", withSeconds(config.get("checkpointTimeout")));
+            values.put("execution.checkpointing.min-pause", withSeconds(config.get("checkpointMinPause")));
+            values.put("execution.checkpointing.max-concurrent-checkpoints", config.get("maxConcurrentCheckpoints"));
+            values.put("state.backend", config.get("stateBackend"));
+            values.put("state.checkpoints.dir", config.get("checkpointDir"));
+            values.put("state.savepoints.dir", config.get("savepointDir"));
+            values.put("restart-strategy.type", config.get("restartStrategy"));
+            values.put("restart-strategy.fixed-delay.attempts", "fixed-delay".equals(config.get("restartStrategy")) ? config.get("restartAttempts") : null);
+            values.put("restart-strategy.fixed-delay.delay", "fixed-delay".equals(config.get("restartStrategy")) ? withSeconds(config.get("restartDelay")) : null);
+            Map<String, ?> flink = EngineConfig.getMap("flink");
+            Object configured = flink == null ? null : flink.get("clusters");
+            if (config.get("clusterId") != null && configured instanceof List) {
+                for (Object clusterValue : (List<?>) configured) {
+                    if (!(clusterValue instanceof Map)) continue;
+                    Map<?, ?> cluster = (Map<?, ?>) clusterValue;
+                    if (!String.valueOf(cluster.get("id")).equals(String.valueOf(config.get("clusterId")))) continue;
+                    values.put("execution.target", cluster.get("target"));
+                    values.put("rest.address", cluster.get("address"));
+                    values.put("rest.port", cluster.get("port"));
+                    break;
+                }
+            } else if (Boolean.TRUE.equals(config.get("clusterSelectionChanged"))) {
+                values.put("execution.target", null);
+                values.put("rest.address", null);
+                values.put("rest.port", null);
+            }
+            String updated = updateFlinkParameters(taskScript, values);
+            TemplateUtils.transformSqlTemplate(updated);
+            return JsonResponse.success(updated);
+        } catch (Exception e) {
+            return JsonResponse.fail("实时运行参数应用失败：" + e.getMessage());
+        }
+    }
+
+    private Integer integerParam(Map<String, String> params, String key, Integer fallback) {
+        String value = params.get(key);
+        if (value == null || value.trim().isEmpty()) return fallback;
+        Matcher matcher = Pattern.compile("^\\s*(\\d+)").matcher(value.trim());
+        return matcher.find() ? Integer.valueOf(matcher.group(1)) : fallback;
+    }
+
+    private Integer durationSeconds(Map<String, String> params, String key) {
+        String value = params.get(key);
+        if (value == null || value.trim().isEmpty()) return null;
+        Matcher matcher = Pattern.compile("^\\s*(\\d+(?:\\.\\d+)?)\\s*(ms|milliseconds?|s|sec(?:onds?)?|m|min(?:utes?)?|h|hours?|d|days?)?\\s*$", Pattern.CASE_INSENSITIVE).matcher(value);
+        if (!matcher.matches()) return null;
+        double amount = Double.parseDouble(matcher.group(1));
+        String unit = matcher.group(2);
+        double seconds = amount;
+        if (unit != null) {
+            String normalized = unit.toLowerCase(java.util.Locale.ROOT);
+            if (normalized.equals("ms") || normalized.startsWith("millisecond")) seconds = amount / 1000d;
+            else if (normalized.equals("m") || normalized.startsWith("min")) seconds = amount * 60d;
+            else if (normalized.equals("h") || normalized.startsWith("hour")) seconds = amount * 3600d;
+            else if (normalized.equals("d") || normalized.startsWith("day")) seconds = amount * 86400d;
+        }
+        return (int) Math.ceil(seconds);
+    }
+
+    private String findClusterId(Map<String, String> params) {
+        Map<String, ?> flink = EngineConfig.getMap("flink");
+        Object configured = flink == null ? null : flink.get("clusters");
+        if (!(configured instanceof List)) return "";
+        for (Object item : (List<?>) configured) {
+            if (!(item instanceof Map)) continue;
+            Map<?, ?> cluster = (Map<?, ?>) item;
+            if (String.valueOf(cluster.get("target")).equals(params.get("execution.target"))
+                    && String.valueOf(cluster.get("address")).equals(params.get("rest.address"))
+                    && String.valueOf(cluster.get("port")).equals(params.get("rest.port"))) return String.valueOf(cluster.get("id"));
+        }
+        return "";
+    }
+
+    private Object withSeconds(Object value) {
+        if (value == null || String.valueOf(value).trim().isEmpty()) return null;
+        String text = String.valueOf(value).trim();
+        return text.matches("(?i).*\\s*[a-z]+$") ? text : text + "s";
+    }
+
+    private String updateFlinkParameters(String script, Map<String, Object> values) {
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(script.split("\\n", -1)));
+        int heading = -1;
+        for (int i = 0; i < lines.size(); i++) if ("## 引擎参数".equals(lines.get(i).trim())) { heading = i; break; }
+        if (heading < 0) throw new IllegalArgumentException("代码模板缺少引擎参数区");
+        for (Map.Entry<String, Object> entry : values.entrySet()) {
+            String key = entry.getKey();
+            Pattern pattern = Pattern.compile("^\\s*set\\s+" + Pattern.quote(key) + "\\s*=.*$", Pattern.CASE_INSENSITIVE);
+            int index = -1;
+            for (int i = heading + 1; i < lines.size(); i++) {
+                if (lines.get(i).startsWith("## ")) break;
+                if (pattern.matcher(lines.get(i)).matches()) { index = i; break; }
+            }
+            Object value = entry.getValue();
+            if (value == null || String.valueOf(value).trim().isEmpty()) {
+                if (index >= 0) lines.remove(index);
+            } else if (index >= 0) {
+                lines.set(index, "set " + key + " = " + value + ";");
+            } else {
+                lines.add(++heading, "set " + key + " = " + value + ";");
+            }
+        }
+        return String.join("\n", lines);
     }
 
 

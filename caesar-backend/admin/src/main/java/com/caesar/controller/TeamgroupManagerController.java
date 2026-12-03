@@ -54,7 +54,7 @@ public class TeamgroupManagerController {
 
 
 
-    @GetMapping("/deleteTeamGroup")
+    @RequestMapping(value = "/deleteTeamGroup", method = {RequestMethod.GET, RequestMethod.DELETE})
     public JsonResponse<String> deleteTeamGroup(@RequestParam int id){
         try {
             List<CaesarUserGroup> userGroups = userGroupService.getUserGroupsByGroupId(id);

@@ -7,6 +7,8 @@ export const developmentApi = {
   getDatabases() { return http.get('/develop/getDbs'); },
   getParameters() { return http.get('/develop/getParams'); },
   getRealtimeConfigOptions() { return http.get('/develop/getRealtimeConfigOptions'); },
+  parseRealtimeConfig(taskScript) { return http.post('/develop/parseRealtimeConfig', { taskScript }); },
+  applyRealtimeConfig(taskScript, config) { return http.post('/develop/applyRealtimeConfig', { taskScript, config }); },
   addTask(payload) { return http.post('/develop/addTask', payload); },
   deleteTask(params) { return http.post('/develop/deleteTask', null, { params }); },
   getCurrentTaskInfo(taskName) { return http.get('/develop/getCurrentTaskInfo', { params: { taskName } }); },

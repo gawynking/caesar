@@ -77,10 +77,8 @@ export default {
         },
         // 添加用户组
         addGroup() {
-            // 发送添加用户组请求给后端，假设使用axios库发送请求
             systemApi.addGroup(this.addForm)
                 .then(response => {
-                    this.groups.push(response.data); // 添加成功后更新页面数据
                     this.addDialogVisible = false; // 关闭对话框
                     this.fetchGroups(); // 重新获取用户组列表
                     this.$message.success('添加用户组成功');
@@ -104,11 +102,10 @@ export default {
         },
         // 删除用户组
         deleteGroup(id) {
-            // 发送删除用户组请求给后端，假设使用axios库发送请求
             systemApi.deleteGroup({ id })
                 .then(response => {
-                    this.groups = this.groups.filter(group => group.id !== id); // 删除成功后更新页面数据
                     this.$message.success('删除用户组成功');
+                    this.fetchGroups();
                 })
                 .catch(error => {
                     console.error('删除用户组失败', error);
