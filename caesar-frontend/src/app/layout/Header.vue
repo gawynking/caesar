@@ -1,7 +1,7 @@
 <template>
     <div class="header">
         <div class="header-brand">
-            <div class="brand-mark">C</div>
+            <img class="brand-mark" src="@/assets/caesar-mark.svg" alt="Caesar eagle logo" />
             <div><div class="brand-name">CAESAR</div><div class="brand-caption">数据开发平台</div></div>
         </div>
         <el-menu class="header-menu" mode="horizontal" :default-active="activeIndex" @select="handleHeaderMenuSelect">
@@ -56,8 +56,8 @@ export default {
 
 <style scoped>
 .header { height: 64px; flex: 0 0 64px; display: flex; align-items: center; padding: 0 22px; color: #fff; background: linear-gradient(110deg, #0f172a, #172554); box-shadow: 0 2px 10px rgba(15,23,42,.18); z-index: 2; }
-.header-brand { width: 250px; display: flex; align-items: center; gap: 10px; }
-.brand-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 9px; color: #fff; background: linear-gradient(135deg, #60a5fa, #2563eb); font-size: 19px; font-weight: 800; }
+.header-brand { width: 250px; display: flex; align-items: center; gap: 12px; }
+.brand-mark { display: block; width: 40px; height: 40px; flex: 0 0 40px; filter: drop-shadow(0 3px 7px rgba(5,18,49,.3)); }
 .brand-name { letter-spacing: 2px; font-size: 17px; font-weight: 700; }
 .brand-caption { margin-top: 2px; color: #94a3b8; font-size: 11px; }
 .header-menu { height: 64px; flex: 0 0 auto; margin-left: auto; border: 0; background: transparent; }
