@@ -22,7 +22,7 @@
         </div>
 
         <section v-if="isRealtimeDemo" class="realtime-workbench">
-            <el-tabs value="realtime-task" type="card" closable class="realtime-tabs" :class="{ 'quality-workbench-active': realtimeActiveTab === 'realtime-quality' }" @tab-remove="closeRealtimeTask">
+            <el-tabs value="realtime-task" type="card" closable class="realtime-tabs" @tab-remove="closeRealtimeTask">
                 <el-tab-pane :label="realtimeTask ? realtimeTask.taskName : activeTask" name="realtime-task">
                     <el-tabs v-model="realtimeActiveTab" class="indented-tab" :class="{ 'code-tab-active': realtimeActiveTab === 'realtime-develop', 'quality-tab-active': realtimeActiveTab === 'realtime-quality' }" @tab-click="syncRealtimeConfig">
                         <el-tab-pane label="数据开发" name="realtime-develop">
@@ -65,7 +65,7 @@
             <el-dialog title="发布实时任务" :visible.sync="realtimePublishDialog" width="420px"><el-input v-model="realtimePublishReason" type="textarea" :rows="3" placeholder="填写变更说明" /><span slot="footer"><el-button @click="realtimePublishDialog = false">取消</el-button><el-button type="primary" :loading="realtimeBusy" @click="publishRealtimeVersion">提交审核</el-button></span></el-dialog>
         </section>
 
-        <el-tabs v-else-if="editableTabs.length > 0" v-model="editableTabsValue" type="card" closable :class="{ 'quality-workbench-active': qualityPanelActive }" @tab-remove="removeTab">
+        <el-tabs v-else-if="editableTabs.length > 0" v-model="editableTabsValue" type="card" closable @tab-remove="removeTab">
             <el-tab-pane v-for="(item, index) in editableTabs" :key="item.name" :label="item.title" :name="item.name">
 
                 <el-tabs v-model="item.activeName" class="indented-tab" :class="{ 'code-tab-active': item.activeName === 'data-develop', 'quality-tab-active': item.activeName === 'task-quality' }">
@@ -522,12 +522,7 @@ export default {
         // ---------------------------------------------------------------------------------------------------------------
     },
     computed: {
-        realtimeHasChanges() { return !!this.realtimeTask && this.realtimeCode !== (this.realtimeTask.taskScript || ''); },
-        qualityPanelActive() {
-            if (this.isRealtimeDemo) return this.realtimeActiveTab === 'realtime-quality';
-            const active = this.editableTabs.find(item => item.name === this.editableTabsValue);
-            return !!active && active.activeName === 'task-quality';
-        }
+        realtimeHasChanges() { return !!this.realtimeTask && this.realtimeCode !== (this.realtimeTask.taskScript || ''); }
     }
 }
 </script>
@@ -591,22 +586,18 @@ export default {
 .task-manager-main,.task-manager-main > .el-tabs,.realtime-workbench,.realtime-tabs,.indented-tab{min-height:0;height:100%}
 .realtime-tabs{display:flex;flex-direction:column}
 .indented-tab{display:flex;flex-direction:column}
-.task-manager-main > .el-tabs ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.task-manager-main > .el-tabs ::v-deep > .el-tabs__content{flex:1 1 0%;height:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .task-manager-main > .el-tabs ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
 .task-manager-main > .el-tabs ::v-deep > .el-tabs__content > .el-tab-pane > .el-tabs{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
-.indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;overflow:auto}
+.indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:0;min-height:0;overflow:auto}
 .indented-tab ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0}
 .indented-tab.code-tab-active ::v-deep > .el-tabs__content{overflow:hidden}
-.realtime-tabs ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.indented-tab ::v-deep > .el-tabs__header{position:sticky;top:0;z-index:20;flex:none;background:#f4f7fb}
+.realtime-tabs ::v-deep > .el-tabs__content{flex:1 1 0%;height:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .realtime-tabs ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
 .realtime-tabs .indented-tab{display:flex;flex-direction:column}
-.realtime-tabs .indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;overflow:hidden}
-.indented-tab.quality-tab-active{height:auto;min-height:100%;flex:none}
-.indented-tab.quality-tab-active ::v-deep > .el-tabs__content{height:auto;flex:none;min-height:0;overflow:visible}
-.indented-tab.quality-tab-active ::v-deep > .el-tabs__content > .el-tab-pane{height:auto;min-height:0}
-.realtime-tabs.quality-workbench-active ::v-deep > .el-tabs__content{overflow-y:auto;overflow-x:hidden}
-.realtime-tabs.quality-workbench-active ::v-deep > .el-tabs__content > .el-tab-pane{height:auto;min-height:100%;flex:none}
-.task-manager-main > .el-tabs.quality-workbench-active ::v-deep > .el-tabs__content{overflow-y:auto!important;overflow-x:hidden}
-.task-manager-main > .el-tabs.quality-workbench-active ::v-deep > .el-tabs__content > .el-tab-pane{height:auto;min-height:100%;flex:none}
-.task-manager-main > .el-tabs.quality-workbench-active ::v-deep > .el-tabs__content > .el-tab-pane > .el-tabs{height:auto;min-height:100%;flex:none}
+.realtime-tabs .indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:0;min-height:0;overflow:auto}
+.indented-tab.quality-tab-active{height:100%;min-height:0;flex:1 1 auto;overflow:hidden}
+.indented-tab.quality-tab-active ::v-deep > .el-tabs__content{height:0;flex:1 1 0%;min-height:0;overflow-y:auto;overflow-x:hidden}
+.indented-tab.quality-tab-active ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0}
 </style>
