@@ -28,28 +28,23 @@ export default {
     name: 'SystemManagerAside',
     data() {
         return {
-            loginUser: '',
             isAdmin: false 
         }
     },
     mounted() {
-        this.loginUser = sessionStorage.getItem('loginUser');
-        
-        // 初始化时检查管理员状态
         this.checkAdminStatus();
     },
     methods: {
         async checkAdminStatus() {
             try {
-                const response = await systemApi.validateAdmin(this.loginUser);
+                const response = await systemApi.getCurrentUser();
                 if (response.data && response.data.status === 'success') {
-                    // 确保将字符串转换为布尔值
-                    this.isAdmin = response.data.data.items === 'true' || response.data.data.items === true;
+                    this.isAdmin = Boolean(response.data.data.items && response.data.data.items.superAdmin);
                 } else {
                     this.isAdmin = false;
                 }
             } catch (error) {
-                console.error("Failed to validate admin user:", error);
+                console.error("Failed to load current user permissions:", error);
                 this.isAdmin = false;
             }
         }

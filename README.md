@@ -87,7 +87,7 @@ mvn -o test
 cd caesar-frontend && npm install && npm run build
 ```
 
-数据库连接、代码目录、Spark/Hive/Flink 路径支持环境变量覆盖：`CAESAR_DB_URL`、`CAESAR_DB_USERNAME`、`CAESAR_DB_PASSWORD`、`CAESAR_CODE_DIR`、`SPARK_HOME`、`HIVE_HOME`。生产环境应通过环境变量或外部配置注入凭据，不要将密码提交到仓库。
+数据库连接、代码目录、Spark/Hive/Flink 路径支持环境变量覆盖：`CAESAR_DB_URL`、`CAESAR_DB_USERNAME`、`CAESAR_DB_PASSWORD`、`CAESAR_CODE_DIR`、`SPARK_HOME`、`HIVE_HOME`。登录使用后端签名的 12 小时 Bearer token；`admin` 用户自动确保关联角色 ID 1（超级管理员），用户组和用户管理接口由后端校验超级管理员身份。部署时必须设置高熵私密环境变量 `CAESAR_AUTH_SECRET`，不要使用仓库内仅供本地开发的默认值；其他凭据也应通过环境变量或外部配置注入，不要将密码提交到仓库。
 
 任务工作台的测试用例、测试用户、DQC、SLA 和告警数据由上述迁移创建。SLA 每分钟检查上线任务的最近一次成功生产运行；按日调度的任务以当日应运行时间判断延迟。等待执行的本地任务按优先级排序。测试用例试运行和 DQC 监控 SQL 需配置独立的只读数据源 `CAESAR_DQC_JDBC_URL`、`CAESAR_DQC_JDBC_USER`、`CAESAR_DQC_JDBC_PASSWORD`；未配置时不会执行这些查询。SQL 规则要求结果为数值，结果大于 0 触发告警；同比和环比规则比较当前值与对比期值的绝对变化百分比。告警写入平台的告警事件表，可在任务页面确认。
 

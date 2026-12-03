@@ -13,6 +13,11 @@ spring:
     username: ${CAESAR_DB_USERNAME:root}
     password: ${CAESAR_DB_PASSWORD:mysql}
 
+caesar:
+  auth:
+    # Set CAESAR_AUTH_SECRET to a private random value in every non-local environment.
+    secret: ${CAESAR_AUTH_SECRET:local-caesar-signing-secret-replace-before-deploy-2026}
+
 
 
 ## 调度模块配置信息

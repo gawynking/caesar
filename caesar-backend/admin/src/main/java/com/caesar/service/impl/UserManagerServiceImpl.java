@@ -93,4 +93,7 @@ public class UserManagerServiceImpl extends ServiceImpl<UserMapper, CaesarUser> 
         return userMapper.validAdminUser(userName);
     }
 
+    @Override
+    public int ensureAdminRole(int userId) { return userMapper.ensureAdminRole(userId); }
+
 }

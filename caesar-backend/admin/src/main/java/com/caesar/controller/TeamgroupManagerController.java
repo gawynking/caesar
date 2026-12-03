@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.logging.Logger;
 import org.springframework.transaction.annotation.Transactional;
+import com.caesar.security.RequireSuperAdmin;
 
 @RestController
 @RequestMapping("/team")
@@ -30,6 +31,7 @@ public class TeamgroupManagerController {
 
 
     @GetMapping("getTeamList")
+    @RequireSuperAdmin
     public JsonResponse<List<CaesarTeamGroupVo>> getTeamList(){
 
         try {
@@ -45,6 +47,7 @@ public class TeamgroupManagerController {
 
 
     @PostMapping("/addTeamGroup")
+    @RequireSuperAdmin
     public JsonResponse<String> addTeamGroup(@RequestBody CaesarTeamGroup teamGroup){
         try {
             String validation = validateGroup(teamGroup, 0);
@@ -59,6 +62,7 @@ public class TeamgroupManagerController {
     }
 
     @PutMapping("/updateTeamGroup")
+    @RequireSuperAdmin
     public JsonResponse<String> updateTeamGroup(@RequestBody CaesarTeamGroup teamGroup) {
         try {
             if (teamGroup.getId() <= 0 || teamGroupService.getById(teamGroup.getId()) == null) {
@@ -74,6 +78,7 @@ public class TeamgroupManagerController {
     }
 
     @PutMapping("/updateMembers")
+    @RequireSuperAdmin
     @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> updateMembers(@RequestBody GroupMembersRequest request) {
         try {
@@ -103,6 +108,7 @@ public class TeamgroupManagerController {
 
 
     @RequestMapping(value = "/deleteTeamGroup", method = {RequestMethod.GET, RequestMethod.DELETE})
+    @RequireSuperAdmin
     @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> deleteTeamGroup(@RequestParam int id){
         try {

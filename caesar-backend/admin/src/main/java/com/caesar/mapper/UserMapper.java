@@ -89,4 +89,11 @@ public interface UserMapper extends BaseMapper<CaesarUser> {
             "where t3.id = 1 \n" +
             "  and t1.username = #{userName}")
     Boolean validAdminUser(String userName);
+
+    @Insert("insert into caesar_user_role(user_id, role_id) " +
+            "select u.id, 1 from caesar_user u " +
+            "where u.id = #{userId} and u.username = 'admin' " +
+            "and exists (select 1 from caesar_role where id = 1) " +
+            "and not exists (select 1 from caesar_user_role where user_id = u.id and role_id = 1)")
+    int ensureAdminRole(@Param("userId") int userId);
 }

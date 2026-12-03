@@ -38,4 +38,6 @@ public interface UserManagerService extends IService<CaesarUser> {
     List<CaesarUserVo> getUserList();
 
     Boolean validAdminUser(String userName);
+
+    int ensureAdminRole(int userId);
 }

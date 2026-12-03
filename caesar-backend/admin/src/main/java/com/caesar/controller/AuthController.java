@@ -11,6 +11,8 @@ import com.caesar.model.JsonResponse;
 import com.caesar.service.LoginService;
 import com.caesar.service.TeamGroupService;
 import com.caesar.service.UserManagerService;
+import com.caesar.security.AuthTokenService;
+import com.caesar.security.CurrentUser;
 import com.caesar.tool.BeanConverterTools;
 import com.caesar.util.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +38,9 @@ public class AuthController {
     @Autowired
     TeamGroupService teamGroupService;
 
+    @Autowired
+    AuthTokenService authTokenService;
+
 
 
     @PostMapping("/login")
@@ -49,12 +54,19 @@ public class AuthController {
         CaesarUser user = loginService.findByUsername(jwtRequest.getUsername());
 
         if(null != user && user.getPassword().equals(jwtRequest.getPassword())){
-            return JsonResponse.success(new JwtResponse(UUID.randomUUID().toString().replaceAll("-","")));
+            if ("admin".equals(user.getUsername())) userService.ensureAdminRole(user.getId());
+            return JsonResponse.success(new JwtResponse(authTokenService.issue(user.getUsername())));
         }else {
             logger.info("用户名或密码填写错误,请检查后重新登录!");
             return JsonResponse.fail("用户名或密码填写错误,请检查后重新登录!");
         }
 
+    }
+
+    @GetMapping("/current")
+    public JsonResponse<CurrentUser.Identity> current() {
+        CurrentUser.Identity identity = CurrentUser.get();
+        return identity == null ? JsonResponse.fail("登录状态无效") : JsonResponse.success(identity);
     }
 
     @PostMapping("/logout")

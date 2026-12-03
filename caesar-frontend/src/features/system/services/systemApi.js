@@ -1,7 +1,7 @@
 import http from '@/shared/api/http';
 
 export const systemApi = {
-  validateAdmin(userName) { return http.get('/user/validAdminUser', { params: { userName } }); },
+  getCurrentUser() { return http.get('/auth/current'); },
   getReviewTasks(params) { return http.get('/review/getReviewTaskList', { params }); },
   getReviewTestCases(params) { return http.get('/review/getTestCases', { params }); },
   submitReview(params) { return http.post('/review/submit', null, { params }); },

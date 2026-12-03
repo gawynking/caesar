@@ -185,9 +185,9 @@ export default {
   },
   methods: {
     checkAdminStatus() {
-      return systemApi.validateAdmin(this.loginUser)
+      return systemApi.getCurrentUser()
         .then(response => {
-          this.isAdmin = response.data.data.items === true;
+          this.isAdmin = Boolean(response.data && response.data.data && response.data.data.items && response.data.data.items.superAdmin);
           return this.isAdmin;
         })
         .catch(error => {

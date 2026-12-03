@@ -41,6 +41,7 @@ import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.logging.Logger;
+import com.caesar.security.CurrentUser;
 
 
 @RestController
@@ -255,8 +256,12 @@ public class DevelopCenterController {
         try {
             List<MenuModel> caesarMenus = new ArrayList<>();
             caesarMenus.addAll(menuManagerService.listMenuForAside());
-            if (username != null && !username.trim().isEmpty()) {
-                caesarMenus.addAll(developCenterService.listTaskToMenuAccessibleToUser(username, keyword));
+            CurrentUser.Identity currentUser = CurrentUser.get();
+            if (currentUser != null && currentUser.isSuperAdmin()) {
+                String adminKeyword = keyword == null || keyword.trim().isEmpty() ? partten : keyword;
+                caesarMenus.addAll(developCenterService.listTaskToMenu(adminKeyword));
+            } else if (currentUser != null) {
+                caesarMenus.addAll(developCenterService.listTaskToMenuAccessibleToUser(currentUser.getUsername(), keyword));
             } else {
                 caesarMenus.addAll(developCenterService.listTaskToMenu(partten));
             }

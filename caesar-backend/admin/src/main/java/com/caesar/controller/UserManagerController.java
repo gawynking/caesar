@@ -17,6 +17,7 @@ import java.util.LinkedHashSet;
 import java.util.Set;
 import java.util.logging.Logger;
 import org.springframework.transaction.annotation.Transactional;
+import com.caesar.security.RequireSuperAdmin;
 
 @RestController
 @RequestMapping("/user")
@@ -35,6 +36,7 @@ public class UserManagerController {
 
 
     @GetMapping("getUserList")
+    @RequireSuperAdmin
     public JsonResponse<List<CaesarUserVo>> getUserList(){
         try {
             List<CaesarUserVo> list = userService.getUserList();
@@ -62,6 +64,7 @@ public class UserManagerController {
     }
 
     @RequestMapping(value = "/activatedUser", method = {RequestMethod.GET, RequestMethod.PATCH})
+    @RequireSuperAdmin
     public JsonResponse<String> activatedUser(@RequestParam int id){
         try {
             if (userService.getById(id) == null) return JsonResponse.fail("用户不存在");
@@ -76,19 +79,25 @@ public class UserManagerController {
     }
 
     @PatchMapping("/deactivatedUser")
+    @RequireSuperAdmin
     public JsonResponse<String> deactivatedUser(@RequestParam int id) {
         try {
-            if (userService.getById(id) == null) return JsonResponse.fail("用户不存在");
+            CaesarUser target = userService.getById(id);
+            if (target == null) return JsonResponse.fail("用户不存在");
+            if ("admin".equals(target.getUsername())) return JsonResponse.fail("超级管理员 admin 不能停用");
             if (Boolean.TRUE.equals(userService.deactivatedUser(id))) return JsonResponse.success("用户已停用");
         } catch (Exception e) { logger.warning("停用用户失败: " + e.getMessage()); }
         return JsonResponse.fail("停用用户失败");
     }
 
     @RequestMapping(value = "/deleteUser", method = {RequestMethod.GET, RequestMethod.DELETE})
+    @RequireSuperAdmin
     @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> delete(@RequestParam int id){
         try {
-            if (userService.getById(id) == null) return JsonResponse.fail("用户不存在");
+            CaesarUser target = userService.getById(id);
+            if (target == null) return JsonResponse.fail("用户不存在");
+            if ("admin".equals(target.getUsername())) return JsonResponse.fail("超级管理员 admin 不能删除");
             if (!userService.canDeleteUser(id)) return JsonResponse.fail("该用户仍是用户组负责人或关联任务/审核记录，暂不能删除；可先停用账号");
             if (userService.delete(id)) return JsonResponse.success("用户已删除");
         }catch (Exception e){
@@ -99,6 +108,7 @@ public class UserManagerController {
 
 
     @PostMapping("/addUser")
+    @RequireSuperAdmin
     @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> addUser(@RequestBody CaesarUserVo userVo){
         String validation = validateUser(userVo, 0, true);
@@ -119,10 +129,13 @@ public class UserManagerController {
     }
 
     @PutMapping("/updateUser")
+    @RequireSuperAdmin
     @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> updateUser(@RequestBody CaesarUserVo userVo) {
         try {
-            if (userVo == null || userVo.getId() <= 0 || userService.getById(userVo.getId()) == null) return JsonResponse.fail("用户不存在");
+            CaesarUser existing = userVo == null ? null : userService.getById(userVo.getId());
+            if (userVo == null || userVo.getId() <= 0 || existing == null) return JsonResponse.fail("用户不存在");
+            if ("admin".equals(existing.getUsername()) && !"admin".equals(userVo.getUsername())) return JsonResponse.fail("超级管理员账号名称固定为 admin");
             String validation = validateUser(userVo, userVo.getId(), false);
             if (validation != null) return JsonResponse.fail(validation);
             CaesarUser user = BeanConverterTools.convert(userVo, CaesarUser.class);
@@ -177,20 +190,6 @@ public class UserManagerController {
         }
         logger.info("Username转userId失败");
         return JsonResponse.fail("Username转userId失败");
-    }
-
-
-    @GetMapping("/validAdminUser")
-    public JsonResponse<Boolean> validAdminUser(@RequestParam String userName){
-        try {
-            Boolean isAdmin = userService.validAdminUser(userName);
-            if(null != isAdmin && isAdmin){
-                return JsonResponse.success(true);
-            }
-        }catch (Exception e){
-            e.printStackTrace();
-        }
-        return JsonResponse.fail("false");
     }
 
 
