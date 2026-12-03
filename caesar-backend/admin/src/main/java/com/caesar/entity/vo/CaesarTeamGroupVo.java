@@ -9,4 +9,5 @@ public class CaesarTeamGroupVo {
     String groupDesc;
     int ownerId;
     String ownerName;
+    int memberCount;
 }

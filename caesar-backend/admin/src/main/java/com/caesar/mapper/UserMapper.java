@@ -45,11 +45,42 @@ public interface UserMapper extends BaseMapper<CaesarUser> {
     @Update("update caesar_user set is_activated = 1 where id = #{id}")
     Boolean activatedUser(int id);
 
+    @Update("update caesar_user set is_activated = 0 where id = #{id}")
+    Boolean deactivatedUser(int id);
+
     @Delete("delete from caesar_user where id = #{id}")
     boolean deleteUser(int id);
 
-    @Select("select * from caesar_user")
+    @Select("select id, username, email, phone, is_activated as isActivated from caesar_user order by id desc")
     List<CaesarUserVo> getUserList();
+
+    @Update("<script>update caesar_user set username = #{username}, email = #{email}, phone = #{phone}" +
+            "<if test='password != null and password != \"\"'>, password = #{password}</if> where id = #{id}</script>")
+    boolean updateUser(CaesarUser user);
+
+    @Delete("delete from caesar_user_role where user_id = #{userId}")
+    boolean deleteUserRoles(@Param("userId") int userId);
+
+    @Select("select " +
+            "(select count(1) from caesar_team_group where owner_id = #{userId}) + " +
+            "(select count(1) from caesar_task where created_user = #{userId} or updated_user = #{userId}) + " +
+            "(select count(1) from caesar_task_review_record where submit_user_id = #{userId} or find_in_set(#{userId}, review_users)) + " +
+            "(select count(1) from caesar_task_review_config where review_user = #{userId}) + " +
+            "(select count(1) from caesar_task_template where owner_id = #{userId}) + " +
+            "(select count(1) from caesar_datasource where owner_id = #{userId}) + " +
+            "(select count(1) from caesar_task_test_case where user_id = #{userId}) + " +
+            "(select count(1) from caesar_schedule_config where owner_id = #{userId}) + " +
+            "(select count(1) from caesar_schedule_dependency where owner_id = #{userId})")
+    int countUserReferences(int userId);
+
+    @Select("select count(1) from caesar_user where username = #{username} and id <> #{id}")
+    int countUsername(@Param("username") String username, @Param("id") int id);
+
+    @Select("select count(1) from caesar_user where email = #{email} and id <> #{id}")
+    int countEmail(@Param("email") String email, @Param("id") int id);
+
+    @Select("select count(1) from caesar_user where phone = #{phone} and id <> #{id}")
+    int countPhone(@Param("phone") String phone, @Param("id") int id);
 
     @Select("select max(1)\n" +
             "from caesar_user t1 \n" +

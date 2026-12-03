@@ -6,6 +6,8 @@ import com.caesar.entity.dto.CaesarGroupServiceDto;
 import com.caesar.entity.vo.response.MenuDbs;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Delete;
+import org.apache.ibatis.annotations.Param;
 
 import java.util.List;
 
@@ -26,4 +28,7 @@ public interface GroupServiceMapper extends BaseMapper<CaesarGroupService> {
 
     @Select("select menu_index,level_tag as db_name from caesar_group_service")
     List<MenuDbs> getMenuDbs();
+
+    @Delete("delete from caesar_group_service where group_id = #{groupId}")
+    boolean deleteByGroupId(@Param("groupId") int groupId);
 }

@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 
 import java.util.List;
+import java.util.ArrayList;
 
 @Data
 public class CaesarUserVo {
@@ -19,5 +20,6 @@ public class CaesarUserVo {
     int teamGroup;
 
     List<CaesarUserGroupVo> groups;
+    List<Integer> groupIds = new ArrayList<>();
 
 }

@@ -17,7 +17,19 @@ public interface UserManagerService extends IService<CaesarUser> {
 
     Boolean activatedUser(int id);
 
+    Boolean deactivatedUser(int id);
+
     boolean delete(int id);
+
+    boolean updateUser(CaesarUser user);
+
+    boolean canDeleteUser(int id);
+
+    int countUsername(String username, int id);
+
+    int countEmail(String email, int id);
+
+    int countPhone(String phone, int id);
 
     Boolean addUser(CaesarUser user);
 

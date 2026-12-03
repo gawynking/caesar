@@ -1,20 +1,22 @@
 package com.caesar.controller;
 
 import com.caesar.entity.CaesarUser;
-import com.caesar.entity.CaesarUserGroup;
 import com.caesar.entity.vo.CaesarUserGroupVo;
 import com.caesar.entity.vo.CaesarUserVo;
 import com.caesar.model.JsonResponse;
 import com.caesar.service.UserGroupService;
 import com.caesar.service.UserManagerService;
+import com.caesar.service.TeamGroupService;
 import com.caesar.tool.BeanConverterTools;
-import com.caesar.util.StringUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.logging.Logger;
+import org.springframework.transaction.annotation.Transactional;
 
 @RestController
 @RequestMapping("/user")
@@ -28,6 +30,9 @@ public class UserManagerController {
     @Autowired
     UserGroupService userGroupService;
 
+    @Autowired
+    TeamGroupService teamGroupService;
+
 
     @GetMapping("getUserList")
     public JsonResponse<List<CaesarUserVo>> getUserList(){
@@ -36,13 +41,16 @@ public class UserManagerController {
             List<CaesarUserGroupVo> allGroups = userGroupService.getAllGroups();
             for (CaesarUserVo userVo : list) {
                 List<CaesarUserGroupVo> userGroups = new ArrayList<>();
+                List<Integer> groupIds = new ArrayList<>();
                 int userId = userVo.getId();
                 for (CaesarUserGroupVo userGroupVo : allGroups) {
                     if (userId == userGroupVo.getUserId()) {
                         userGroups.add(userGroupVo);
+                        groupIds.add(userGroupVo.getGroupId());
                     }
                 }
                 userVo.setGroups(userGroups);
+                userVo.setGroupIds(groupIds);
             }
 
             return JsonResponse.success(list);
@@ -56,6 +64,7 @@ public class UserManagerController {
     @RequestMapping(value = "/activatedUser", method = {RequestMethod.GET, RequestMethod.PATCH})
     public JsonResponse<String> activatedUser(@RequestParam int id){
         try {
+            if (userService.getById(id) == null) return JsonResponse.fail("用户不存在");
             Boolean flag = userService.activatedUser(id);
             if(flag) {
                 return JsonResponse.success("激活用户成功");
@@ -66,14 +75,22 @@ public class UserManagerController {
         return JsonResponse.fail("激活用户失败");
     }
 
+    @PatchMapping("/deactivatedUser")
+    public JsonResponse<String> deactivatedUser(@RequestParam int id) {
+        try {
+            if (userService.getById(id) == null) return JsonResponse.fail("用户不存在");
+            if (Boolean.TRUE.equals(userService.deactivatedUser(id))) return JsonResponse.success("用户已停用");
+        } catch (Exception e) { logger.warning("停用用户失败: " + e.getMessage()); }
+        return JsonResponse.fail("停用用户失败");
+    }
+
     @RequestMapping(value = "/deleteUser", method = {RequestMethod.GET, RequestMethod.DELETE})
+    @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> delete(@RequestParam int id){
         try {
-            boolean flag1 = userService.delete(id);
-            boolean flag2 = userGroupService.deleteUser(id);
-            if (flag1 && flag2) {
-                return JsonResponse.success("删除用户成功");
-            }
+            if (userService.getById(id) == null) return JsonResponse.fail("用户不存在");
+            if (!userService.canDeleteUser(id)) return JsonResponse.fail("该用户仍是用户组负责人或关联任务/审核记录，暂不能删除；可先停用账号");
+            if (userService.delete(id)) return JsonResponse.success("用户已删除");
         }catch (Exception e){
             e.printStackTrace();
         }
@@ -82,49 +99,73 @@ public class UserManagerController {
 
 
     @PostMapping("/addUser")
+    @Transactional(rollbackFor = Exception.class)
     public JsonResponse<String> addUser(@RequestBody CaesarUserVo userVo){
-
-        if(StringUtils.isEmpty(userVo.getUsername()) || StringUtils.isEmpty(userVo.getPassword())){
-            logger.info("用户名或密码为空,请正确填写用户名和密码后重试!");
-            return JsonResponse.fail("用户名或密码为空,请正确填写用户名和密码后重试!");
-        }
-
-        Integer registerUserId = userService.getUserIdFromUserName(userVo.getUsername());
-        if(null != registerUserId && registerUserId > 0){
-            logger.info("用户名已存在,请正确填写用户名和密码后重试!");
-            return JsonResponse.fail("用户名已存在,请正确填写用户名和密码后重试!");
-        }
-
-        if(0 == userVo.getTeamGroup()){
-            logger.info("注册用户必须属于一个团队,请正确选择团队组后重试!");
-            return JsonResponse.fail("注册用户必须属于一个团队,请正确选择团队组后重试!");
-        }
-
-        List<CaesarUser> userList = userService.list();
-        for(CaesarUser user :userList){
-            if(user.getEmail().equals(userVo.getEmail()) || user.getPhone().equals(userVo.getPhone())){
-                logger.info("邮箱或手机号已经存在,请使用新账号重试!");
-                return JsonResponse.fail("邮箱或手机号已经存在,请使用新账号重试!");
+        String validation = validateUser(userVo, 0, true);
+        if (validation != null) return JsonResponse.fail(validation);
+        try {
+            CaesarUser user = BeanConverterTools.convert(userVo, CaesarUser.class);
+            if (!userService.save(user)) return JsonResponse.fail("创建用户失败");
+            Integer userId = userService.getUserIdFromUserName(userVo.getUsername().trim());
+            if (userId == null || !userGroupService.replaceUserGroups(userId, resolveGroupIds(userVo))) {
+                throw new IllegalStateException("保存用户组关系失败");
             }
+            return JsonResponse.success("用户已创建");
+        } catch (Exception e) {
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            logger.warning("创建用户失败: " + e.getMessage());
+            return JsonResponse.fail("创建用户失败，请检查用户名、邮箱和手机号是否重复");
         }
-
-        CaesarUser caesarUser = BeanConverterTools.convert(userVo, CaesarUser.class);
-        boolean res1 = userService.save(caesarUser);
-
-        CaesarUserGroup userGroup = new CaesarUserGroup();
-        userGroup.setUserId(userService.getUserIdFromUserName(userVo.getUsername()));
-        userGroup.setGroupId(userVo.getTeamGroup());
-        boolean res2 = userService.addUserGroup(userGroup);
-
-        boolean res = res1 && res2;
-        if(res){
-            return JsonResponse.success("注册用户成功,请登录!");
-        }else {
-            logger.info("用户注册失败,请确认信息重试!");
-            return JsonResponse.fail("用户注册失败,请确认信息重试!");
-        }
-
     }
+
+    @PutMapping("/updateUser")
+    @Transactional(rollbackFor = Exception.class)
+    public JsonResponse<String> updateUser(@RequestBody CaesarUserVo userVo) {
+        try {
+            if (userVo == null || userVo.getId() <= 0 || userService.getById(userVo.getId()) == null) return JsonResponse.fail("用户不存在");
+            String validation = validateUser(userVo, userVo.getId(), false);
+            if (validation != null) return JsonResponse.fail(validation);
+            CaesarUser user = BeanConverterTools.convert(userVo, CaesarUser.class);
+            user.setId(userVo.getId());
+            if (!userService.updateUser(user)) return JsonResponse.fail("更新用户信息失败");
+            if (!userGroupService.replaceUserGroups(userVo.getId(), resolveGroupIds(userVo))) throw new IllegalStateException("保存用户组关系失败");
+            return JsonResponse.success("用户信息已更新");
+        } catch (Exception e) {
+            org.springframework.transaction.interceptor.TransactionAspectSupport.currentTransactionStatus().setRollbackOnly();
+            logger.warning("更新用户失败: " + e.getMessage());
+            return JsonResponse.fail("更新用户失败，请检查用户名、邮箱和手机号是否重复");
+        }
+    }
+
+    private String validateUser(CaesarUserVo user, int currentId, boolean requirePassword) {
+        if (user == null || blank(user.getUsername())) return "请输入用户名";
+        if (user.getUsername().trim().length() > 64) return "用户名不能超过 64 个字符";
+        if (requirePassword && blank(user.getPassword())) return "请输入初始密码";
+        if (!blank(user.getPassword()) && user.getPassword().length() < 6) return "密码至少 6 位";
+        if (blank(user.getEmail()) || blank(user.getPhone())) return "邮箱和手机号不能为空";
+        user.setUsername(user.getUsername().trim());
+        user.setEmail(user.getEmail().trim());
+        user.setPhone(user.getPhone().trim());
+        if (!user.getEmail().matches("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")) return "请输入有效的邮箱地址";
+        if (!user.getPhone().matches("^1[3-9]\\d{9}$")) return "请输入有效的手机号";
+        if (userService.countUsername(user.getUsername().trim(), currentId) > 0) return "用户名已存在";
+        if (userService.countEmail(user.getEmail().trim(), currentId) > 0) return "邮箱已被使用";
+        if (userService.countPhone(user.getPhone().trim(), currentId) > 0) return "手机号已被使用";
+        List<Integer> groupIds = resolveGroupIds(user);
+        if (groupIds.isEmpty()) return "请至少选择一个所属用户组";
+        for (Integer groupId : groupIds) if (groupId == null || teamGroupService.getById(groupId) == null) return "所选用户组不存在";
+        return null;
+    }
+
+    private List<Integer> resolveGroupIds(CaesarUserVo user) {
+        Set<Integer> groupIds = new LinkedHashSet<>();
+        if (user.getGroupIds() != null) groupIds.addAll(user.getGroupIds());
+        if (groupIds.isEmpty() && user.getTeamGroup() > 0) groupIds.add(user.getTeamGroup());
+        groupIds.remove(null);
+        return new ArrayList<>(groupIds);
+    }
+
+    private boolean blank(String value) { return value == null || value.trim().isEmpty(); }
 
     @GetMapping("/getUserIdFromUsername")
     public JsonResponse<Integer> getUserIdFromUsername(@RequestParam String userName){

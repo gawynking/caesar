@@ -14,4 +14,8 @@ public interface UserGroupService extends IService<CaesarUserGroup> {
     List<CaesarUserGroupVo> getAllGroups();
 
     List<CaesarUserGroup> getUserGroupsByGroupId(int groupId);
+
+    boolean replaceUserGroups(int userId, List<Integer> groupIds);
+
+    boolean replaceGroupUsers(int groupId, List<Integer> userIds);
 }

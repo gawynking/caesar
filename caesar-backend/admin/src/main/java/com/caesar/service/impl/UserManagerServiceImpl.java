@@ -11,6 +11,7 @@ import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
 import java.util.List;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class UserManagerServiceImpl extends ServiceImpl<UserMapper, CaesarUser> implements UserManagerService {
@@ -43,9 +44,34 @@ public class UserManagerServiceImpl extends ServiceImpl<UserMapper, CaesarUser> 
     }
 
     @Override
+    public Boolean deactivatedUser(int id) { return userMapper.deactivatedUser(id); }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean delete(int id) {
+        userGroupMapper.clearUserGroups(id);
+        userMapper.deleteUserRoles(id);
         return userMapper.deleteUser(id);
     }
+
+    @Override
+    public boolean updateUser(CaesarUser user) {
+        return userMapper.updateUser(user);
+    }
+
+    @Override
+    public boolean canDeleteUser(int id) {
+        return userMapper.countUserReferences(id) == 0;
+    }
+
+    @Override
+    public int countUsername(String username, int id) { return userMapper.countUsername(username, id); }
+
+    @Override
+    public int countEmail(String email, int id) { return userMapper.countEmail(email, id); }
+
+    @Override
+    public int countPhone(String phone, int id) { return userMapper.countPhone(phone, id); }
 
     @Override
     public Boolean addUser(CaesarUser user) {
