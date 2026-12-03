@@ -275,6 +275,68 @@ insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated
 insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(301,'Doris','doris','2',1);
 insert into caesar_engine(id,engine_type,engine_name,engine_version,is_activated)values(401,'MySQL','mysql','8',1);
 
+
+-- 实时任务初始化示例(单条版本化任务，与实时任务目录菜单对应)
+set @flink_task_script = '### Meta ###################################################################################################
+### 任务描述
+  作   者: admin
+  创建时间: 2026-12-02
+  任务属组: 默认组
+  任务名称: dwd.dwd_ord_order_agg_ds
+  执行引擎: Flink
+  详细说明: 订单分钟级实时聚合
+
+### Part One ###############################################################################################
+### 参数配置
+## 系统参数
+set caesar.system_user = root;
+
+## 引擎参数
+set execution.mode = stream;
+set parallelism.default = 2;
+set execution.checkpointing.interval = 60s;
+set restart-strategy.type = fixed-delay;
+
+## 自定义UDF&参数
+
+### Part Two ###############################################################################################
+### Schema定义
+-- 请根据测试环境填写实际连接器和地址。
+CREATE TABLE orders_source (
+    order_id STRING,
+    amount DECIMAL(18, 2),
+    ts TIMESTAMP(3),
+    WATERMARK FOR ts AS ts - INTERVAL ''5'' SECOND
+) WITH (
+    ''connector'' = ''kafka'',
+    ''topic'' = ''orders'',
+    ''properties.bootstrap.servers'' = ''localhost:9092'',
+    ''format'' = ''json'',
+    ''scan.startup.mode'' = ''latest-offset''
+);
+
+CREATE TABLE dwd_ord_order_agg_ds (
+    window_start TIMESTAMP(3),
+    order_count BIGINT,
+    total_amount DECIMAL(18, 2)
+) WITH (
+    ''connector'' = ''print''
+);
+
+### Part Three #############################################################################################
+### ETL处理
+INSERT INTO dwd_ord_order_agg_ds
+SELECT window_start, COUNT(*), SUM(amount)
+FROM TABLE(TUMBLE(TABLE orders_source, DESCRIPTOR(ts), INTERVAL ''1'' MINUTE))
+GROUP BY window_start, window_end;';
+
+insert into caesar_task(menu_id, task_type, task_name, datasource_info, engine, version, group_id,
+                        is_released, is_online, is_deleted, task_script, checksum, created_user, updated_user)
+select 18, 2, 'dwd.dwd_ord_order_agg_ds', '{}', 103,
+       (select coalesce(max(version), 0) + 1 from (select version from caesar_task) as versions),
+       1, 0, 0, 0, @flink_task_script, md5(@flink_task_script), 1, 1
+where not exists (select 1 from caesar_task where task_name='dwd.dwd_ord_order_agg_ds' and is_deleted=0);
+
 -- 任务执行计划
 drop table if exists caesar_task_execute_plan;
 create table caesar_task_execute_plan(
@@ -394,6 +456,132 @@ create table caesar_task_test_case(
     primary key(id)
 )engine = innodb default charset=utf8mb4
 comment '测试用例表'
+;
+
+
+-- 开发工作台测试规则(同一任务下按 rule_code 唯一)
+drop table if exists caesar_task_test_rule;
+create table caesar_task_test_rule(
+    id          bigint not null auto_increment                                             comment 'ID',
+    task_name   varchar(128) not null                                                     comment '任务名称',
+    rule_code   varchar(32) not null                                                      comment '规则编码',
+    rule_name   varchar(128) not null                                                     comment '规则名称',
+    sql_text    mediumtext not null                                                       comment '测试SQL',
+    enabled     tinyint not null default 1                                                comment '是否启用',
+    created_user int not null                                                            comment '创建用户ID',
+    create_time timestamp not null default current_timestamp                             comment '创建时间',
+    update_time timestamp not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key(id),
+    unique key uq_test_rule(task_name, rule_code),
+    key idx_test_task(task_name)
+)engine = innodb default charset=utf8mb4 collate=utf8mb4_general_ci
+comment '任务测试规则'
+;
+
+
+-- DQC任务监控规则。内置规则库独立维护，任务规则保存实例化后的SQL和阈值
+drop table if exists caesar_dqc_rule;
+create table caesar_dqc_rule(
+    id                   bigint not null auto_increment                                    comment 'ID',
+    task_name            varchar(128) not null                                            comment '任务名称',
+    library_code         varchar(64) default null                                         comment '内置规则编码,自定义SQL为空',
+    rule_name            varchar(128) not null                                            comment '规则名称',
+    rule_kind            varchar(16) not null                                             comment '规则类型: SQL/MOM/YOY',
+    sql_text             mediumtext not null                                              comment '指标SQL',
+    baseline_sql         mediumtext default null                                          comment '环比/同比基准SQL',
+    threshold_percent   decimal(10,2) default null                                      comment '同环比变化阈值百分比',
+    alert_user_id        int not null                                                     comment '预警负责人',
+    enabled              tinyint not null default 1                                      comment '是否启用',
+    last_metric_value    decimal(24,6) default null                                      comment '最近指标值',
+    last_checked_at      datetime default null                                            comment '最近检查时间',
+    create_time          timestamp not null default current_timestamp                    comment '创建时间',
+    update_time          timestamp not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key(id),
+    unique key uq_dqc_task_library(task_name, library_code),
+    key idx_dqc_task(task_name),
+    key idx_dqc_enabled(enabled, last_checked_at)
+)engine = innodb default charset=utf8mb4 collate=utf8mb4_general_ci
+comment '任务DQC规则'
+;
+
+
+-- DQC内置规则库
+drop table if exists caesar_dqc_rule_library;
+create table caesar_dqc_rule_library(
+    id                        bigint not null auto_increment                                comment 'ID',
+    rule_code                 varchar(64) not null                                         comment '规则编码',
+    category                  varchar(32) not null                                         comment '规则分类',
+    rule_name                 varchar(128) not null                                        comment '规则名称',
+    description               varchar(512) not null                                        comment '规则说明',
+    rule_kind                 varchar(16) not null                                         comment '规则类型: SQL/MOM/YOY',
+    sql_template              mediumtext not null                                          comment '监控SQL模板',
+    baseline_sql_template     mediumtext default null                                      comment '同比/环比基准SQL模板',
+    default_threshold         decimal(10,2) default null                                   comment '默认变化阈值百分比',
+    requires_column           tinyint not null default 0                                  comment '是否需要字段',
+    requires_partition_column tinyint not null default 0                                  comment '是否需要分区字段',
+    enabled                   tinyint not null default 1                                  comment '是否启用',
+    create_time               timestamp not null default current_timestamp               comment '创建时间',
+    update_time               timestamp not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key(id),
+    unique key uq_dqc_library_code(rule_code),
+    key idx_dqc_library_category(category, enabled)
+)engine = innodb default charset=utf8mb4 collate=utf8mb4_general_ci
+comment 'DQC内置规则库'
+;
+insert into caesar_dqc_rule_library
+    (rule_code, category, rule_name, description, rule_kind, sql_template, baseline_sql_template, default_threshold, requires_column, requires_partition_column)
+values
+    ('ROW_COUNT_ZERO', '完整性', '空表/无产出', '目标表没有任何数据时触发，适用于需要保证任务产出数据的表。', 'SQL',
+     'SELECT CASE WHEN COUNT(*)=0 THEN 1 ELSE 0 END FROM {{task_table}}', null, null, 0, 0),
+    ('ROW_COUNT_MOM', '数据量', '行数日环比', '比较当前分区与前一日分区的行数变化，超过配置阈值时触发。', 'MOM',
+     'SELECT COUNT(*) FROM {{task_table}} WHERE {{partition_column}}=''${current_date}''',
+     'SELECT COUNT(*) FROM {{task_table}} WHERE {{partition_column}}=''${previous_date}''', 30, 0, 1),
+    ('ROW_COUNT_YOY', '数据量', '行数年同比', '比较当前分区与一年前同日分区的行数变化，超过配置阈值时触发。', 'YOY',
+     'SELECT COUNT(*) FROM {{task_table}} WHERE {{partition_column}}=''${current_date}''',
+     'SELECT COUNT(*) FROM {{task_table}} WHERE {{partition_column}}=''${year_ago_date}''', 50, 0, 1),
+    ('COLUMN_NULLS', '完整性', '字段空值', '所选字段存在 NULL 时触发。', 'SQL',
+     'SELECT COUNT(*) FROM {{task_table}} WHERE {{column_name}} IS NULL', null, null, 1, 0),
+    ('COLUMN_DUPLICATES', '唯一性', '字段重复值', '所选字段出现重复值时触发，适用于业务主键或唯一键检查。', 'SQL',
+     'SELECT COUNT(*) FROM (SELECT {{column_name}} FROM {{task_table}} WHERE {{column_name}} IS NOT NULL GROUP BY {{column_name}} HAVING COUNT(*)>1) dqc_duplicates', null, null, 1, 0);
+
+
+-- 任务SLA。离线任务使用产出时间线；实时任务使用数据延迟阈值
+drop table if exists caesar_task_sla;
+create table caesar_task_sla(
+    task_name               varchar(128) not null                                         comment '任务名称',
+    priority                tinyint not null default 2                                    comment '优先级: 1低 2中 3高',
+    deadline_time           time default null                                              comment '离线产出时间线',
+    delay_tolerance_minutes int not null default 30                                       comment '离线延迟容忍分钟数',
+    max_data_delay_seconds  int not null default 120                                      comment '实时数据最大延迟秒数',
+    max_delay_minutes       int not null default 60                                       comment '旧版延迟容忍字段,兼容运行时写入',
+    alert_user_id           int not null                                                  comment '预警负责人',
+    enabled                 tinyint not null default 1                                   comment '是否启用',
+    last_alert_at           datetime default null                                         comment '最近预警时间',
+    create_time             timestamp not null default current_timestamp                 comment '创建时间',
+    update_time             timestamp not null default current_timestamp on update current_timestamp comment '更新时间',
+    primary key(task_name)
+)engine = innodb default charset=utf8mb4 collate=utf8mb4_general_ci
+comment '任务SLA配置'
+;
+
+
+-- DQC和SLA预警事件
+drop table if exists caesar_task_alert_event;
+create table caesar_task_alert_event(
+    id           bigint not null auto_increment                                            comment 'ID',
+    task_name    varchar(128) not null                                                    comment '任务名称',
+    source_type  varchar(8) not null                                                      comment '来源: DQC/SLA',
+    source_id    bigint default null                                                      comment '规则ID',
+    alert_user_id int not null                                                           comment '预警负责人',
+    severity     varchar(16) not null default 'warning'                                   comment '严重级别',
+    message      varchar(1024) not null                                                   comment '预警内容',
+    status       varchar(16) not null default 'open'                                      comment '状态: open/ack',
+    create_time  timestamp not null default current_timestamp                            comment '创建时间',
+    primary key(id),
+    key idx_alert_task_time(task_name, create_time),
+    key idx_alert_owner_status(alert_user_id, status)
+)engine = innodb default charset=utf8mb4 collate=utf8mb4_general_ci
+comment '任务预警事件'
 ;
 
 
