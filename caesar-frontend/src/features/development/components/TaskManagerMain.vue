@@ -22,9 +22,9 @@
         </div>
 
         <section v-if="isRealtimeDemo" class="realtime-workbench">
-            <el-tabs value="realtime-task" type="card" closable class="realtime-tabs" @tab-remove="closeRealtimeTask">
+            <el-tabs value="realtime-task" type="card" closable class="realtime-tabs" :class="{ 'quality-workbench-active': realtimeActiveTab === 'realtime-quality' }" @tab-remove="closeRealtimeTask">
                 <el-tab-pane :label="realtimeTask ? realtimeTask.taskName : activeTask" name="realtime-task">
-                    <el-tabs v-model="realtimeActiveTab" class="indented-tab" :class="{ 'code-tab-active': realtimeActiveTab === 'realtime-develop' }" @tab-click="syncRealtimeConfig">
+                    <el-tabs v-model="realtimeActiveTab" class="indented-tab" :class="{ 'code-tab-active': realtimeActiveTab === 'realtime-develop', 'quality-tab-active': realtimeActiveTab === 'realtime-quality' }" @tab-click="syncRealtimeConfig">
                         <el-tab-pane label="数据开发" name="realtime-develop">
                             <task-code-workspace
                                 v-model="realtimeCode"
@@ -57,8 +57,7 @@
                         </el-tab-pane>
                         <el-tab-pane label="测试用例" name="realtime-cases"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-cases' && realtimeTask" mode="cases" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
                         <el-tab-pane label="任务运维" name="realtime-runs"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-runs' && realtimeTask" mode="runs" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
-                        <el-tab-pane label="DQC" name="realtime-dqc"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-dqc' && realtimeTask" mode="dqc" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
-                        <el-tab-pane label="SLA" name="realtime-sla"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-sla' && realtimeTask" mode="sla" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
+                        <el-tab-pane label="数据质量" name="realtime-quality"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-quality' && realtimeTask" mode="quality" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
                     </el-tabs>
                 </el-tab-pane>
             </el-tabs>
@@ -66,10 +65,10 @@
             <el-dialog title="发布实时任务" :visible.sync="realtimePublishDialog" width="420px"><el-input v-model="realtimePublishReason" type="textarea" :rows="3" placeholder="填写变更说明" /><span slot="footer"><el-button @click="realtimePublishDialog = false">取消</el-button><el-button type="primary" :loading="realtimeBusy" @click="publishRealtimeVersion">提交审核</el-button></span></el-dialog>
         </section>
 
-        <el-tabs v-else-if="editableTabs.length > 0" v-model="editableTabsValue" type="card" closable @tab-remove="removeTab">
+        <el-tabs v-else-if="editableTabs.length > 0" v-model="editableTabsValue" type="card" closable :class="{ 'quality-workbench-active': qualityPanelActive }" @tab-remove="removeTab">
             <el-tab-pane v-for="(item, index) in editableTabs" :key="item.name" :label="item.title" :name="item.name">
 
-                <el-tabs v-model="item.activeName" class="indented-tab" :class="{ 'code-tab-active': item.activeName === 'data-develop' }">
+                <el-tabs v-model="item.activeName" class="indented-tab" :class="{ 'code-tab-active': item.activeName === 'data-develop', 'quality-tab-active': item.activeName === 'task-quality' }">
                     <el-tab-pane label="数据开发" name="data-develop">
                         <task-code-workspace
                             v-model="item.dataDevelop.codeArea"
@@ -106,8 +105,7 @@
 
                     <el-tab-pane label="测试用例" name="test-cases"><task-workbench-panel v-if="item.activeName === 'test-cases'" mode="cases" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
                     <el-tab-pane label="任务运维" name="subtask-manager"><task-workbench-panel v-if="item.activeName === 'subtask-manager'" mode="runs" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
-                    <el-tab-pane label="DQC" name="task-dqc"><task-workbench-panel v-if="item.activeName === 'task-dqc'" mode="dqc" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
-                    <el-tab-pane label="SLA" name="task-sla"><task-workbench-panel v-if="item.activeName === 'task-sla'" mode="sla" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
+                    <el-tab-pane label="数据质量" name="task-quality"><task-workbench-panel v-if="item.activeName === 'task-quality'" mode="quality" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
 
 
                 </el-tabs>
@@ -524,7 +522,12 @@ export default {
         // ---------------------------------------------------------------------------------------------------------------
     },
     computed: {
-        realtimeHasChanges() { return !!this.realtimeTask && this.realtimeCode !== (this.realtimeTask.taskScript || ''); }
+        realtimeHasChanges() { return !!this.realtimeTask && this.realtimeCode !== (this.realtimeTask.taskScript || ''); },
+        qualityPanelActive() {
+            if (this.isRealtimeDemo) return this.realtimeActiveTab === 'realtime-quality';
+            const active = this.editableTabs.find(item => item.name === this.editableTabsValue);
+            return !!active && active.activeName === 'task-quality';
+        }
     }
 }
 </script>
@@ -598,4 +601,12 @@ export default {
 .realtime-tabs ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
 .realtime-tabs .indented-tab{display:flex;flex-direction:column}
 .realtime-tabs .indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:auto;min-height:0;overflow:hidden}
+.indented-tab.quality-tab-active{height:auto;min-height:100%;flex:none}
+.indented-tab.quality-tab-active ::v-deep > .el-tabs__content{height:auto;flex:none;min-height:0;overflow:visible}
+.indented-tab.quality-tab-active ::v-deep > .el-tabs__content > .el-tab-pane{height:auto;min-height:0}
+.realtime-tabs.quality-workbench-active ::v-deep > .el-tabs__content{overflow-y:auto;overflow-x:hidden}
+.realtime-tabs.quality-workbench-active ::v-deep > .el-tabs__content > .el-tab-pane{height:auto;min-height:100%;flex:none}
+.task-manager-main > .el-tabs.quality-workbench-active ::v-deep > .el-tabs__content{overflow-y:auto!important;overflow-x:hidden}
+.task-manager-main > .el-tabs.quality-workbench-active ::v-deep > .el-tabs__content > .el-tab-pane{height:auto;min-height:100%;flex:none}
+.task-manager-main > .el-tabs.quality-workbench-active ::v-deep > .el-tabs__content > .el-tab-pane > .el-tabs{height:auto;min-height:100%;flex:none}
 </style>

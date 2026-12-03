@@ -9,7 +9,7 @@
         <el-button size="small" type="success" :disabled="!caseForm.ruleName || !caseForm.sqlText || !caseForm.enabled" :loading="caseRunning || saving" @click="runSelectedCase"><i class="el-icon-video-play"></i> 保存并运行</el-button>
       </div>
     </header>
-    <header v-else-if="mode !== 'runs' && mode !== 'dqc' && mode !== 'sla'" class="workbench-panel-head">
+    <header v-else-if="mode !== 'runs' && mode !== 'dqc' && mode !== 'sla' && mode !== 'quality'" class="workbench-panel-head">
       <div><h3>{{ titles[mode] }}</h3><p>{{ descriptions[mode] }}</p></div>
       <div>
         <el-button size="small" icon="el-icon-refresh" @click="load">刷新</el-button>
@@ -111,7 +111,7 @@
       </section>
     </template>
 
-    <template v-if="mode === 'dqc'">
+    <template v-if="mode === 'dqc' || mode === 'quality'">
       <section class="dqc-library" v-loading="loading">
         <div class="dqc-library-header"><div><strong>预定义规则库</strong><span>勾选后应用到当前任务；阈值和字段要求随规则显示</span></div><el-button size="small" type="primary" :disabled="!selectedDqcLibraryCodes.length" :loading="saving" @click="applyDqcLibrary">应用所选规则 <template v-if="selectedDqcLibraryCodes.length">({{ selectedDqcLibraryCodes.length }})</template></el-button></div>
         <div class="dqc-library-grid">
@@ -147,7 +147,7 @@
       <alert-table :rows="alerts" @ack="ack" />
     </template>
 
-    <template v-if="mode === 'sla'">
+    <template v-if="mode === 'sla' || mode === 'quality'">
       <div v-if="!sla && slaLoadError" class="sla-load-error"><el-alert title="SLA 规则加载失败" :description="slaLoadError" type="error" :closable="false" show-icon /><el-button size="small" icon="el-icon-refresh" @click="load">重新加载</el-button></div>
       <template v-if="sla">
         <div class="sla-rule-card" v-loading="loading">
@@ -194,7 +194,7 @@ const AlertTable = {
 export default {
   name: 'TaskWorkbenchPanel', components: { AlertTable },
   props: { mode: { type: String, required: true }, taskName: { type: String, required: true }, version: { type: Number, default: null }, realtime: { type: Boolean, default: false } },
-  data() { return { titles: { cases: '测试用例', runs: '任务运维', dqc: 'DQC 数据质量', sla: 'SLA 服务等级' }, descriptions: { cases: 'SQL 用例执行与结果查看', runs: '查看执行记录、运行日志与数据回刷', dqc: '上线后按 SQL、同比和环比规则监控数据', sla: '配置执行优先级与延迟预警' }, kindNames: { SQL: '异常 SQL', MOM: '环比', YOY: '同比' }, loading: false, saving: false, caseRunning: false, caseRunState: 'idle', caseRunMessage: '', caseElapsed: 0, cases: [], runs: [], activeBackfill: null, backfillProgressTimer: null, backfillSectionExpanded: true, executionLogsExpanded: true, runStatusFilter: '', runEnvironmentFilter: '', rules: [], dqcLibrary: [], selectedDqcLibraryCodes: [], dqcLibraryColumn: '', dqcLibraryPartition: '', dqcLibraryThreshold: null, alerts: [], caseResults: [], caseColumns: [], sla: null, slaLoadError: '', caseForm: {}, dqcForm: {}, dqcVisible: false, logVisible: false, backfillVisible: false, logId: '', logText: '', backfill: { period: '', startDate: '', endDate: '' } }; },
+  data() { return { titles: { cases: '测试用例', runs: '任务运维', dqc: '数据质量', sla: '数据质量', quality: '数据质量' }, descriptions: { cases: 'SQL 用例执行与结果查看', runs: '查看执行记录、运行日志与数据回刷', dqc: '数据质量规则与延迟预警', sla: '数据质量规则与延迟预警', quality: '数据质量规则与延迟预警' }, kindNames: { SQL: '异常 SQL', MOM: '环比', YOY: '同比' }, loading: false, saving: false, caseRunning: false, caseRunState: 'idle', caseRunMessage: '', caseElapsed: 0, cases: [], runs: [], activeBackfill: null, backfillProgressTimer: null, backfillSectionExpanded: true, executionLogsExpanded: true, runStatusFilter: '', runEnvironmentFilter: '', rules: [], dqcLibrary: [], selectedDqcLibraryCodes: [], dqcLibraryColumn: '', dqcLibraryPartition: '', dqcLibraryThreshold: null, alerts: [], caseResults: [], caseColumns: [], sla: null, slaLoadError: '', caseForm: {}, dqcForm: {}, dqcVisible: false, logVisible: false, backfillVisible: false, logId: '', logText: '', backfill: { period: '', startDate: '', endDate: '' } }; },
   computed: {
     filteredRuns() { return this.runs.filter(row => (!this.runStatusFilter || this.runStatus(row) === this.runStatusFilter) && (!this.runEnvironmentFilter || (this.runEnvironmentFilter === 'production' ? row.environment === 'production' : row.environment !== 'production'))); },
     runCounts() { return this.runs.reduce((counts, row) => { counts[this.runStatus(row)] += 1; return counts; }, { success: 0, failed: 0, running: 0 }); },
@@ -211,7 +211,7 @@ export default {
   methods: {
     async get(path) { const res = await taskWorkbenchApi.list(path, this.taskName); if (res.data.status !== 'success') throw new Error(res.data.message); return res.data.data.items; },
     async post(path, body) { const res = await taskWorkbenchApi.create(path, body); if (res.data.status !== 'success') throw new Error(res.data.message); return res.data.data.items; },
-    async load() { if (!this.taskName) return; this.loading = true; try { if (this.mode === 'cases') { const cases = await this.get('cases'); this.cases = cases; const activeCase = cases.find(item => item.id === this.caseForm.id); if (activeCase) this.caseForm = { ...activeCase, enabled: !!activeCase.enabled }; else if (!this.caseForm.ruleName && cases.length) this.editCase(cases[0]); } if (this.mode === 'runs') { this.runs = await this.get('runs'); if (!this.realtime) await this.loadLatestBackfill(); } if (this.mode === 'dqc') [this.rules, this.alerts, this.dqcLibrary] = await Promise.all([this.get('dqc'), this.get('alerts'), this.get('dqc/library')]); if (this.mode === 'sla') { const [sla, alerts] = await Promise.all([this.get('sla'), this.get('alerts')]); this.alerts = alerts; this.sla = sla ? { ...sla, enabled: !!sla.enabled } : null; this.slaLoadError = ''; } } catch (e) { if (this.mode === 'sla') this.slaLoadError = e.message || '加载失败'; else this.$message.error(e.message || '加载失败'); } finally { this.loading = false; } },
+    async load() { if (!this.taskName) return; this.loading = true; try { if (this.mode === 'cases') { const cases = await this.get('cases'); this.cases = cases; const activeCase = cases.find(item => item.id === this.caseForm.id); if (activeCase) this.caseForm = { ...activeCase, enabled: !!activeCase.enabled }; else if (!this.caseForm.ruleName && cases.length) this.editCase(cases[0]); } if (this.mode === 'runs') { this.runs = await this.get('runs'); if (!this.realtime) await this.loadLatestBackfill(); } if (this.mode === 'dqc' || this.mode === 'quality') [this.rules, this.alerts, this.dqcLibrary] = await Promise.all([this.get('dqc'), this.get('alerts'), this.get('dqc/library')]); if (this.mode === 'sla' || this.mode === 'quality') { try { const sla = await this.get('sla'); this.sla = sla ? { ...sla, enabled: !!sla.enabled } : null; this.slaLoadError = ''; } catch (e) { this.slaLoadError = e.message || '加载失败'; if (this.mode === 'sla') throw e; } if (!this.alerts.length) this.alerts = await this.get('alerts'); } } catch (e) { if (this.mode === 'sla' || this.mode === 'quality') this.slaLoadError = e.message || '加载失败'; else this.$message.error(e.message || '加载失败'); } finally { this.loading = false; } },
     editCase(row) { this.caseForm = row ? { ...row, enabled: !!row.enabled } : { ruleName: '', sqlText: '', enabled: true }; this.caseRunState = 'idle'; this.caseRunMessage = ''; this.caseResults = []; this.caseColumns = []; },
     editDqc(row) { this.dqcForm = row ? { ...row, enabled: !!row.enabled } : { ruleName: '', ruleKind: 'SQL', sqlText: '', baselineSql: '', thresholdPercent: null, alertUsername: sessionStorage.getItem('loginUser') || '', enabled: true }; this.dqcVisible = true; },
     async saveCase() { if (!this.caseForm.ruleName || !this.caseForm.sqlText) { this.$message.warning('请填写用例名称和 SQL'); return false; } this.saving = true; try { await this.post('cases', { ...this.caseForm, taskName: this.taskName }); const savedName = this.caseForm.ruleName; await this.load(); const savedCase = this.cases.find(item => item.ruleName === savedName); if (savedCase) this.editCase(savedCase); this.$message.success('用例已保存'); return !!savedCase; } catch (e) { this.$message.error(e.message || '保存失败'); return false; } finally { this.saving = false; } },
