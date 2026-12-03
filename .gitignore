@@ -1,7 +1,6 @@
 # Exclude files
 HELP.md
 target/
-!.mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 
@@ -19,6 +18,7 @@ target/
 *.iws
 *.iml
 *.ipr
+.mvn/
 
 ### NetBeans ###
 /nbproject/private/
