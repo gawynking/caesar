@@ -5,7 +5,7 @@ source ~/.bash_profile
 echo "Task start at: $(date '+%Y-%m-%d %H:%M:%S')"
 
 # 自定义参数
-spark_jar=${CAESAR_HOME}/tool/tools-0.1.0.jar
+spark_jar=${CAESAR_HOME}/tool/tools-1.0.0.jar
 @{{customParams}}
 
 # 任务逻辑部分

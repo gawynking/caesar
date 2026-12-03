@@ -16,7 +16,7 @@
 
 	<groupId>com.caesar</groupId>
 	<artifactId>caesar</artifactId>
-	<version>0.1.0</version>
+	<version>1.0.0</version>
 	<name>caesar</name>
 	<packaging>pom</packaging>
 	<description>A Data Development Platform Project</description>

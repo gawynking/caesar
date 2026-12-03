@@ -5,4 +5,4 @@
  | |___| (_| |  __/\__ \ (_| | |
   \_____\__,_|\___||___/\__,_|_|       Created by: GawynKing 飞鸿
 
-::: Spring-Boot ${spring-boot.version}     ::: Caesar (version:0.1.0)
+::: Spring-Boot ${spring-boot.version}     ::: Caesar (version:1.0.0)
