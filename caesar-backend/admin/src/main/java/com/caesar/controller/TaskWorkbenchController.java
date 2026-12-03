@@ -18,6 +18,8 @@ import java.sql.ResultSetMetaData;
 import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.time.LocalTime;
+import java.time.format.DateTimeParseException;
 
 @RestController
 @RequestMapping("/task-workbench")
@@ -261,8 +263,24 @@ public class TaskWorkbenchController {
     @GetMapping("/sla")
     public JsonResponse<Map<String, Object>> sla(@RequestParam String taskName) {
         if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.task_name taskName, s.priority, s.max_delay_minutes maxDelayMinutes, s.enabled, u.username alertUsername FROM caesar_task_sla s JOIN caesar_user u ON u.id=s.alert_user_id WHERE s.task_name=?", taskName);
-        return JsonResponse.success(rows.isEmpty() ? null : rows.get(0));
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.task_name taskName,t.task_type taskType,s.priority,s.deadline_time deadlineTime,s.delay_tolerance_minutes delayToleranceMinutes,s.max_data_delay_seconds maxDataDelaySeconds,s.enabled,u.username alertUsername FROM caesar_task_sla s JOIN caesar_user u ON u.id=s.alert_user_id JOIN caesar_task t ON t.task_name=s.task_name WHERE s.task_name=?", taskName);
+        if (!rows.isEmpty()) {
+            rows.get(0).put("configured", 1);
+            if (rows.get(0).get("deadlineTime") == null) rows.get(0).put("deadlineTime", "06:00:00");
+            return JsonResponse.success(rows.get(0));
+        }
+        Integer taskType = jdbc.queryForObject("SELECT task_type FROM caesar_task WHERE task_name=? AND is_deleted=0 ORDER BY id DESC LIMIT 1", Integer.class, taskName);
+        Map<String, Object> defaults = new LinkedHashMap<>();
+        defaults.put("taskName", taskName);
+        defaults.put("taskType", taskType);
+        defaults.put("priority", 2);
+        defaults.put("deadlineTime", "06:00:00");
+        defaults.put("delayToleranceMinutes", 30);
+        defaults.put("maxDataDelaySeconds", 120);
+        defaults.put("enabled", 0);
+        defaults.put("alertUsername", "");
+        defaults.put("configured", 0);
+        return JsonResponse.success(defaults);
     }
 
     @PostMapping("/sla")
@@ -271,13 +289,25 @@ public class TaskWorkbenchController {
             String taskName = value(body, "taskName");
             if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
             int priority = integer(body.get("priority"));
-            int minutes = integer(body.get("maxDelayMinutes"));
-            if (priority < 1 || priority > 3 || minutes < 1 || minutes > 525600) return JsonResponse.fail("优先级或延迟阈值无效");
+            int taskType = jdbc.queryForObject("SELECT task_type FROM caesar_task WHERE task_name=? AND is_deleted=0 ORDER BY id DESC LIMIT 1", Integer.class, taskName);
+            if (priority < 1 || priority > 3) return JsonResponse.fail("任务优先级无效");
+            String deadlineTime = null;
+            int delayToleranceMinutes = 0;
+            int maxDataDelaySeconds = 0;
+            if (taskType == 1) {
+                deadlineTime = value(body, "deadlineTime");
+                try { LocalTime.parse(deadlineTime); } catch (DateTimeParseException | NullPointerException e) { return JsonResponse.fail("请设置有效的产出截止时间"); }
+                delayToleranceMinutes = integer(body.get("delayToleranceMinutes"));
+                if (delayToleranceMinutes < 0 || delayToleranceMinutes > 1440) return JsonResponse.fail("允许延迟时间须在0到1440分钟之间");
+            } else if (taskType == 2) {
+                maxDataDelaySeconds = integer(body.get("maxDataDelaySeconds"));
+                if (maxDataDelaySeconds < 1 || maxDataDelaySeconds > 86400) return JsonResponse.fail("实时数据延迟阈值须在1到86400秒之间");
+            } else return JsonResponse.fail("当前任务类型不支持 SLA 配置");
             int owner = userId(value(body, "alertUsername"));
             if (owner == 0) return JsonResponse.fail("预警负责人不存在");
             int enabled = flag(body.get("enabled"));
-            jdbc.update("INSERT INTO caesar_task_sla(task_name,priority,max_delay_minutes,alert_user_id,enabled) VALUES(?,?,?,?,?) ON DUPLICATE KEY UPDATE priority=VALUES(priority),max_delay_minutes=VALUES(max_delay_minutes),alert_user_id=VALUES(alert_user_id),enabled=VALUES(enabled)", taskName, priority, minutes, owner, enabled);
-            jdbc.update("UPDATE caesar_schedule_config SET task_priority=? WHERE task_name=?", priority, taskName);
+            jdbc.update("INSERT INTO caesar_task_sla(task_name,priority,deadline_time,delay_tolerance_minutes,max_data_delay_seconds,max_delay_minutes,alert_user_id,enabled) VALUES(?,?,?,?,?,?,?,?) ON DUPLICATE KEY UPDATE priority=VALUES(priority),deadline_time=VALUES(deadline_time),delay_tolerance_minutes=VALUES(delay_tolerance_minutes),max_data_delay_seconds=VALUES(max_data_delay_seconds),max_delay_minutes=VALUES(max_delay_minutes),alert_user_id=VALUES(alert_user_id),enabled=VALUES(enabled)", taskName, priority, deadlineTime, delayToleranceMinutes, maxDataDelaySeconds, taskType == 1 ? delayToleranceMinutes : Math.max(1, maxDataDelaySeconds / 60), owner, enabled);
+            if (taskType == 1) jdbc.update("UPDATE caesar_schedule_config SET task_priority=? WHERE task_name=?", priority, taskName);
             return JsonResponse.success("保存成功");
         } catch (IllegalArgumentException e) { return JsonResponse.fail(e.getMessage()); }
     }

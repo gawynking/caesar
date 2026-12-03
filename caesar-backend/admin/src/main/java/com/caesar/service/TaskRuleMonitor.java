@@ -14,7 +14,6 @@ import java.sql.Statement;
 import java.time.LocalDateTime;
 import java.time.LocalDate;
 import java.time.LocalTime;
-import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 
@@ -32,12 +31,12 @@ public class TaskRuleMonitor {
     }
 
     private void checkSla() {
-        List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.task_name, s.max_delay_minutes, s.alert_user_id, s.last_alert_at, " +
+        List<Map<String, Object>> rows = jdbc.queryForList("SELECT s.task_name, s.delay_tolerance_minutes, s.deadline_time, s.alert_user_id, s.last_alert_at, " +
                 "(SELECT MAX(r.end_time) FROM caesar_task_execute_record r WHERE r.task_name=s.task_name AND r.environment='production' AND r.is_success=1) last_success, " +
                 "(SELECT MIN(t.update_time) FROM caesar_task t WHERE t.task_name=s.task_name AND t.is_online=1 AND t.is_deleted=0) online_time, " +
                 "(SELECT c.period FROM caesar_schedule_config c WHERE c.task_name=s.task_name AND c.release_status=1 ORDER BY c.version DESC LIMIT 1) schedule_period, " +
                 "(SELECT c.begin_time FROM caesar_schedule_config c WHERE c.task_name=s.task_name AND c.release_status=1 ORDER BY c.version DESC LIMIT 1) schedule_time " +
-                "FROM caesar_task_sla s WHERE s.enabled=1 AND EXISTS (SELECT 1 FROM caesar_task t WHERE t.task_name=s.task_name AND t.is_online=1 AND t.is_deleted=0)");
+                "FROM caesar_task_sla s WHERE s.enabled=1 AND EXISTS (SELECT 1 FROM caesar_task t WHERE t.task_name=s.task_name AND t.task_type=1 AND t.is_online=1 AND t.is_deleted=0)");
         LocalDateTime now = LocalDateTime.now();
         for (Map<String, Object> row : rows) {
             try {
@@ -45,21 +44,23 @@ public class TaskRuleMonitor {
                 LocalDateTime online = dateTime(row.get("online_time"));
                 LocalDateTime reference;
                 if ("day".equals(row.get("schedule_period")) && row.get("schedule_time") != null) {
-                    LocalTime start = LocalTime.parse(row.get("schedule_time").toString());
-                    reference = now.toLocalDate().atTime(start);
+                    Object configuredDeadline = row.get("deadline_time");
+                    LocalTime deadline = configuredDeadline == null ? LocalTime.of(6, 0) : LocalTime.parse(configuredDeadline.toString());
+                    reference = now.toLocalDate().atTime(deadline);
                     if (reference.isAfter(now)) reference = reference.minusDays(1);
                     if (online.isAfter(reference)) continue;
-                    if (last != null && !last.isBefore(reference)) continue;
                 } else {
                     reference = last != null ? last : online;
                 }
-                int limit = ((Number) row.get("max_delay_minutes")).intValue();
-                if (ChronoUnit.MINUTES.between(reference, now) < limit) continue;
+                int limit = ((Number) row.get("delay_tolerance_minutes")).intValue();
+                LocalDateTime alertAfter = reference.plusMinutes(limit);
+                if (now.isBefore(alertAfter)) continue;
+                if (last != null && last.isAfter(reference) && !last.isAfter(alertAfter)) continue;
                 String taskName = (String) row.get("task_name");
                 int updated = jdbc.update("UPDATE caesar_task_sla SET last_alert_at=? WHERE task_name=? AND (last_alert_at IS NULL OR last_alert_at<?)",
                         java.sql.Timestamp.valueOf(now), taskName, java.sql.Timestamp.valueOf(reference));
                 if (updated == 1) alert(taskName, "SLA", null, ((Number) row.get("alert_user_id")).intValue(),
-                        "任务超过 " + limit + " 分钟没有成功的生产运行记录");
+                        "任务超过产出截止时间及 " + limit + " 分钟宽限，仍未按时产出");
             } catch (Exception e) { log.warn("SLA 规则检查失败: {}", row.get("task_name"), e); }
         }
     }
