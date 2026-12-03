@@ -4,7 +4,7 @@
 
         <el-submenu v-for="item in asideListData" :key="item.menuIndex" :index="item.menuIndex" v-if="!item.isLeaf">
             <template slot="title">
-                <i class="el-icon-menu"></i>
+                <i :class="menuIcon(item.menuName)"></i>
                 <span>{{ item.menuName }}</span>
             </template>
 
@@ -125,6 +125,9 @@ export default {
         }
     },
     methods: {
+        menuIcon(menuName) {
+            return String(menuName || '').includes('实时') ? 'el-icon-data-line' : 'el-icon-document';
+        },
         async loadMenuDbs() {
             try {
                 const response = await developmentApi.getMenuDatabases();

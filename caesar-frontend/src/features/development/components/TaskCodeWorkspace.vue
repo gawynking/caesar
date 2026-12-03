@@ -8,13 +8,13 @@
             <span>{{ item.version }}</span><span v-if="showVersionStatus" class="version-option-meta">{{ versionStatus(item) }}</span>
           </el-option>
         </el-select>
-        <el-button v-if="allowCompare" size="mini" plain icon="el-icon-sort" :disabled="versions.length < 2 || busy" @click="$emit('compare')">版本比对</el-button>
+        <el-button v-if="allowCompare" size="mini" plain icon="el-icon-copy-document" :disabled="versions.length < 2 || busy" @click="$emit('compare')">版本比对</el-button>
       </span>
       <span class="main-code-editor-menu-right">
-        <el-button size="mini" plain :disabled="!canEdit || busy" @click="$emit('toggle-edit')">{{ readOnly ? '开始编辑' : '结束编辑' }}</el-button>
-        <el-button size="mini" type="primary" plain :loading="busy" :disabled="!canSave" @click="$emit('save')">保存</el-button>
-        <el-button size="mini" type="primary" plain :loading="busy" :disabled="!canTest" @click="$emit('test')">测试</el-button>
-        <el-button size="mini" type="primary" plain :loading="busy" :disabled="!canPublish" @click="$emit('publish')">发布</el-button>
+        <el-button size="mini" plain :icon="readOnly ? 'el-icon-edit-outline' : 'el-icon-lock'" :disabled="!canEdit || busy" @click="$emit('toggle-edit')">{{ readOnly ? '开始编辑' : '结束编辑' }}</el-button>
+        <el-button size="mini" type="primary" plain icon="el-icon-document-checked" :loading="busy" :disabled="!canSave" @click="$emit('save')">保存</el-button>
+        <el-button size="mini" type="primary" plain icon="el-icon-video-play" :loading="busy" :disabled="!canTest" @click="$emit('test')">测试</el-button>
+        <el-button size="mini" type="primary" plain icon="el-icon-upload2" :loading="busy" :disabled="!canPublish" @click="$emit('publish')">发布</el-button>
       </span>
     </div>
     <div v-if="status" class="realtime-status">{{ status }}</div>

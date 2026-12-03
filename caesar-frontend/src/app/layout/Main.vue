@@ -4,7 +4,7 @@
       <span class="main-kicker">WORKSPACE</span>
       <span class="main-separator">/</span>
       <span>{{ currentModule === 'tasks' ? '任务管理' : '系统管理' }}</span>
-      <el-button v-if="currentModule === 'tasks'" class="params-entry" size="mini" plain icon="el-icon-question" @click="openParamsDialog">内置参数</el-button>
+      <el-button v-if="currentModule === 'tasks'" class="params-entry" size="mini" plain icon="el-icon-document" @click="openParamsDialog">内置参数</el-button>
     </div>
     <section class="main-content">
       <task-manager-main v-if="currentModule === 'tasks'" :selected-task="selection" />

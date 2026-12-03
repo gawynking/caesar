@@ -4,18 +4,18 @@
         <!-- 管理员专属菜单 -->
         <template v-if="isAdmin">
             <el-menu-item index="user-group-manager">
-                <i class="el-icon-menu"></i>
+                <i class="el-icon-s-custom"></i>
                 <span slot="title">用户组管理</span>
             </el-menu-item>
             <el-menu-item index="user-manager">
-                <i class="el-icon-menu"></i>
+                <i class="el-icon-user"></i>
                 <span slot="title">用户管理</span>
             </el-menu-item>
         </template>
 
         <!-- 所有用户可见菜单 -->
         <el-menu-item index="code-review">
-            <i class="el-icon-menu"></i>
+            <i class="el-icon-document-checked"></i>
             <span slot="title">代码审核</span>
         </el-menu-item>
     </fragment>
