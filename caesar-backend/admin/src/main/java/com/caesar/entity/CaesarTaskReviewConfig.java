@@ -5,11 +5,9 @@ import lombok.Data;
 @Data
 public class CaesarTaskReviewConfig extends BaseEntity{
 
-    int taskId;
-    String uuid;
-    int reviewLevel;
-    int reviewUserId;
-    String reviewUsername;
+    int groupId;
+    int taskType;
+    int reviewUser;
     String reviewDesc;
 
 }

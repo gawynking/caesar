@@ -3,11 +3,12 @@
     <div class="main-toolbar">
       <span class="main-kicker">WORKSPACE</span>
       <span class="main-separator">/</span>
-      <span>{{ currentModule === 'tasks' ? '任务管理' : '系统管理' }}</span>
-      <el-button v-if="currentModule === 'tasks'" class="params-entry" size="mini" plain icon="el-icon-document" @click="openParamsDialog">内置参数</el-button>
+      <span>{{ currentModule === 'tasks' ? (selection === 'review-center' ? '代码审核' : '任务管理') : '系统管理' }}</span>
+      <el-button v-if="currentModule === 'tasks' && selection !== 'review-center'" class="params-entry" size="mini" plain icon="el-icon-document" @click="openParamsDialog">内置参数</el-button>
     </div>
     <section class="main-content">
-      <task-manager-main v-if="currentModule === 'tasks'" :selected-task="selection" />
+      <code-review-center v-if="currentModule === 'tasks' && selection === 'review-center'" />
+      <task-manager-main v-else-if="currentModule === 'tasks'" :selected-task="selection" />
       <system-manager-main v-else :selection="selection" />
     </section>
     <el-dialog title="内置参数" :visible.sync="paramsVisible" width="640px" append-to-body class="params-dialog">
@@ -24,10 +25,11 @@
 </template>
 <script>
 import TaskManagerMain from '@/features/development/components/TaskManagerMain.vue';
+import CodeReviewCenter from '@/features/development/components/CodeReviewCenter.vue';
 import SystemManagerMain from '@/features/system/components/SystemManagerMain.vue';
 import { developmentApi } from '@/features/development/services/developmentApi';
 export default {
-  name: 'Main', components: { TaskManagerMain, SystemManagerMain },
+  name: 'Main', components: { TaskManagerMain, CodeReviewCenter, SystemManagerMain },
   props: { currentModule: { type: String, default: 'tasks' }, selection: { type: String, default: '' } },
   data() { return { paramsVisible: false, paramsLoading: false, paramsError: '', paramList: [] }; },
   methods: {

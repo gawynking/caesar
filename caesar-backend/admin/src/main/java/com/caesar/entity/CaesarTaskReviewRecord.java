@@ -12,9 +12,7 @@ public class CaesarTaskReviewRecord extends BaseEntity{
     int preVersion;
     int submitUserId;
     String codeDesc;
-    int reviewLevel;
-    String reviewUsers;
-    int reviewUser;
+    Integer reviewUser;
     int reviewStatus;
     int reviewResult;
     String auditMessage;

@@ -3,6 +3,7 @@ package com.caesar.mapper;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.caesar.entity.CaesarTaskTestCase;
 import com.caesar.entity.vo.request.VerificationTestingVo;
+import com.caesar.entity.vo.response.CaesarTaskTestCaseVo;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -55,6 +56,14 @@ public interface TaskTestCaseMapper extends BaseMapper<CaesarTaskTestCase> {
             "ORDER BY t1.update_time DESC" +
             "</script>")
     List<CaesarTaskTestCase> getTestCases(Integer userId, String taskName, Integer testResult);
+
+    @Select("select t.uuid, t.task_id as taskId, t.task_name as taskName, t.task_version as taskVersion, " +
+            "t.user_id as userId, u.username, t.test_code as testCode, t.test_result as testResult, " +
+            "t.audit_message as auditMessage, t.create_time as createTime " +
+            "from caesar_task_test_case t left join caesar_user u on u.id = t.user_id " +
+            "where t.task_id = #{taskId} and t.task_version = #{taskVersion} order by t.create_time desc, t.id desc")
+    List<CaesarTaskTestCaseVo> getReviewResults(@org.apache.ibatis.annotations.Param("taskId") int taskId,
+                                               @org.apache.ibatis.annotations.Param("taskVersion") int taskVersion);
 
     @Update("update caesar_task_test_case set test_result = #{testResult},audit_message = #{auditMessage} where uuid = #{uuid}")
     Boolean verificationTesting(VerificationTestingVo verificationTestingVo);

@@ -325,16 +325,17 @@ create table caesar_task_review_config(
     id             int auto_increment                                                       comment 'ID',
     group_id       int not null                                                             comment '组ID',
     task_type      int not null                                                             comment '任务类型: 1-离线任务 2-实时任务',
-    review_level   int not null default 1                                                   comment '审核级别,整数从小到大',
     review_user    int not null                                                             comment '审核员',
-    review_desc    varchar(128)                                                             comment '审核节点描述',
+    review_desc    varchar(128)                                                             comment '审核说明',
     create_time    timestamp not null default current_timestamp                             comment '创建时间戳',
     update_time    timestamp not null default current_timestamp on update current_timestamp comment '更新时间戳',
-    primary key(id)
+    primary key(id),
+    unique key uk_task_review_config_reviewer(group_id, task_type, review_user)
 )engine = innodb default charset=utf8mb4
 comment '任务审核流程表'
 ;
-insert into caesar_task_review_config(group_id,task_type,review_level,review_user,review_desc)values(1,1,1,1,'代码审核');
+insert into caesar_task_review_config(group_id,task_type,review_user,review_desc)values(1,1,1,'代码审核');
+insert into caesar_task_review_config(group_id,task_type,review_user,review_desc)values(1,2,1,'代码审核');
 
 
 -- 任务审核记录表
@@ -348,17 +349,31 @@ create table caesar_task_review_record(
     pre_version     int                                                                      comment '上一个发版任务版本号',
     submit_user_id  int                                                                      comment '提交用户ID',
     code_desc       varchar(512)                                                             comment '任务描述',
-    review_level    int not null                                                             comment '审核级别: 1-测试审核 2-发版审核',
-    review_users    varchar(64) not null                                                     comment '审核员ID列表,逗号分隔',
     review_user     int                                                                      comment '审核员',
     review_status   int not null                                                             comment '审核状态: 1-审核中 2-已撤回 3-已驳回 4-系统驳回 5-成功',
     review_result   int not null                                                             comment '是否通过: 1-通过 0-处理中 -1-驳回',
     audit_message   varchar(512)                                                             comment '审核意见',
     create_time     timestamp not null default current_timestamp                             comment '创建时间戳',
     update_time     timestamp not null default current_timestamp on update current_timestamp comment '更新时间戳',
-    primary key(id)
+    primary key(id),
+    key idx_review_task_stage(task_id, review_status, review_result),
+    key idx_review_task_version(task_id, task_version)
 )engine = innodb default charset=utf8mb4
 comment '任务审核流程表'
+;
+
+-- 审核记录的审核人快照，替代审核记录中的逗号分隔 reviewer 列表
+drop table if exists caesar_task_review_record_reviewer;
+create table caesar_task_review_record_reviewer(
+    record_id       int not null                                                             comment '审核记录ID',
+    user_id         int not null                                                             comment '被分配审核人ID',
+    create_time     timestamp not null default current_timestamp                             comment '分配时间',
+    primary key(record_id, user_id),
+    key idx_review_record_reviewer_user(user_id, record_id),
+    constraint fk_review_assignment_record foreign key(record_id) references caesar_task_review_record(id) on delete cascade,
+    constraint fk_review_assignment_user foreign key(user_id) references caesar_user(id)
+)engine = innodb default charset=utf8mb4
+comment '任务审核记录审核人关联表'
 ;
 
 

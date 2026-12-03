@@ -13,11 +13,6 @@
             </el-menu-item>
         </template>
 
-        <!-- 所有用户可见菜单 -->
-        <el-menu-item index="code-review">
-            <i class="el-icon-document-checked"></i>
-            <span slot="title">代码审核</span>
-        </el-menu-item>
     </fragment>
 </template>
 

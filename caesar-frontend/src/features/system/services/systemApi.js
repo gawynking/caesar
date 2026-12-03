@@ -2,10 +2,6 @@ import http from '@/shared/api/http';
 
 export const systemApi = {
   getCurrentUser() { return http.get('/auth/current'); },
-  getReviewTasks(params) { return http.get('/review/getReviewTaskList', { params }); },
-  getReviewTestCases(params) { return http.get('/review/getTestCases', { params }); },
-  submitReview(params) { return http.post('/review/submit', null, { params }); },
-  verifyReviewTest(payload) { return http.post('/review/verificationTesting', payload); },
   getUsers() { return http.get('/user/getUserList'); },
   addUser(payload) { return http.post('/user/addUser', payload); },
   updateUser(payload) { return http.put('/user/updateUser', payload); },

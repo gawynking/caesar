@@ -10,11 +10,20 @@ import java.util.List;
 public interface ReviewService extends IService<CaesarTaskReviewRecord> {
 
 
-    List<CaesarReviewTaskDto> getReviewTaskListByUserId(int loginUserId);
+    List<CaesarReviewTaskDto> getPendingReviewTasks(int reviewerId, boolean superAdmin, String taskKeyword);
 
-    Boolean review(int id,int taskId, int reviewStatus,int reviewResult, String auditMessage);
+    List<CaesarReviewTaskDto> getReviewedTasks(int reviewerId, boolean superAdmin, String taskKeyword);
+
+    boolean hasReviewerPermission(int userId);
+
+    boolean canReview(int recordId, int taskId, int reviewerId, boolean superAdmin);
+
+    boolean canViewReview(int recordId, int taskId, int reviewerId, boolean superAdmin);
+
+    Integer getReviewTaskVersion(int recordId, int taskId);
+
+    Boolean review(int id,int taskId, int reviewStatus,int reviewResult, String auditMessage, int reviewerId);
 
     Boolean validateTaskReviewing(int taskId);
 
-    List<CaesarReviewTaskDto> getReviewTasks(Integer loginUser, String taskName, Integer reviewStatus, Integer reviewResult);
 }

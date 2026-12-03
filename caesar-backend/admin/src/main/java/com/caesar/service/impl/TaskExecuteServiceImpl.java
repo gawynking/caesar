@@ -247,6 +247,11 @@ public class TaskExecuteServiceImpl extends ServiceImpl<TaskExecuteMapper, Caesa
     }
 
     @Override
+    public List<com.caesar.entity.vo.response.CaesarTaskTestCaseVo> getReviewResults(int taskId, int taskVersion) {
+        return testCaseMapper.getReviewResults(taskId, taskVersion);
+    }
+
+    @Override
     public Boolean verificationTesting(VerificationTestingVo verificationTestingVo) {
         return testCaseMapper.verificationTesting(verificationTestingVo);
     }

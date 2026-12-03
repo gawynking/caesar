@@ -1,11 +1,9 @@
 package com.caesar.controller;
 
-import com.caesar.entity.CaesarTaskTestCase;
 import com.caesar.entity.dto.CaesarReviewTaskDto;
 import com.caesar.entity.dto.CaesarTaskPublishDto;
 import com.caesar.entity.vo.CaesarTaskVo;
 import com.caesar.entity.vo.request.TaskPublishVo;
-import com.caesar.entity.vo.request.VerificationTestingVo;
 import com.caesar.entity.vo.response.CaesarTaskTestCaseVo;
 import com.caesar.model.JsonResponse;
 import com.caesar.service.*;
@@ -16,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.logging.Logger;
+import com.caesar.security.CurrentUser;
 
 
 @RestController
@@ -39,53 +38,11 @@ public class CodeReviewCenterController {
     @Autowired
     ReviewService reviewService;
 
-    @Autowired
-    UserManagerService userManagerService;
-
-
-
-    @GetMapping("/getTestCases")
-    public JsonResponse<List<CaesarTaskTestCaseVo>> getTestCases(
-            @RequestParam String username,
-            @RequestParam(required = false) String taskName,
-            @RequestParam(required = false) Integer testResult) {
-
-        try {
-            List<CaesarTaskTestCase> testCases = taskExecuteService.getTestCases(
-                    userManagerService.getUserIdFromUserName(username),
-                    taskName,
-                    testResult
-            );
-
-            List<CaesarTaskTestCaseVo> caesarTaskTestCaseVos = new ArrayList<>();
-            for(CaesarTaskTestCase testCase :testCases){
-                CaesarTaskTestCaseVo tmpTestCaseVo = BeanConverterTools.convert(testCase, CaesarTaskTestCaseVo.class);
-                tmpTestCaseVo.setUsername(username);
-                tmpTestCaseVo.setCreateTime(testCase.getCreateTime());
-                caesarTaskTestCaseVos.add(tmpTestCaseVo);
-            }
-
-            return JsonResponse.success(caesarTaskTestCaseVos);
-        } catch (Exception e) {
-            logger.info("获取测试用例失败");
-            return JsonResponse.fail("获取测试用例失败");
-        }
-    }
-
-
-    /**
-     * 验证测试
-     */
-    @PostMapping("/verificationTesting")
-    public JsonResponse<Boolean> verificationTesting(@RequestBody VerificationTestingVo verificationTestingVo){
-        Boolean testing = taskExecuteService.verificationTesting(verificationTestingVo);
-        return JsonResponse.success(testing);
-    }
-
-
     @PostMapping("/publish")
     public JsonResponse<String> publish(@RequestBody TaskPublishVo publishVo) {
         try {
+            CurrentUser.Identity identity = CurrentUser.get();
+            if (identity == null) return JsonResponse.fail("登录状态无效");
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(publishVo.getTaskName(), publishVo.getVersion());
             if(null == currentTaskInfo){
                 return JsonResponse.fail("任务信息查询失败,请确认信息重新提交.");
@@ -119,7 +76,7 @@ public class CodeReviewCenterController {
             CaesarTaskPublishDto publishDto = BeanConverterTools.convert(currentTaskInfo, CaesarTaskPublishDto.class);
             publishDto.setTaskId(currentTaskInfo.getId());
             publishDto.setGroupId(currentTaskInfo.getGroupId());
-            publishDto.setSubmitUsername(publishVo.getSubmitUsername());
+            publishDto.setSubmitUsername(identity.getUsername());
             publishDto.setCodeDesc(publishVo.getCodeDesc());
 
             if(publishService.publishTask(publishDto)) {
@@ -132,25 +89,22 @@ public class CodeReviewCenterController {
     }
 
 
+    @GetMapping("/capability")
+    public JsonResponse<Boolean> reviewCapability() {
+        CurrentUser.Identity identity = CurrentUser.get();
+        boolean allowed = identity != null && (identity.isSuperAdmin() || reviewService.hasReviewerPermission(identity.getId()));
+        return JsonResponse.success(allowed);
+    }
+
     @GetMapping("/getReviewTaskList")
     public JsonResponse<List<CaesarReviewTaskDto>> getReviewTaskList(
-            @RequestParam String loginUser,
-            @RequestParam String taskName,
-            @RequestParam String reviewStatus,
-            @RequestParam String reviewResult
+            @RequestParam(required = false) String taskName
     ) {
         try {
-            Integer loginUserId = userManagerService.getUserIdFromUserName(loginUser);
-            Integer sendStatus = null;
-            Integer sendResult = null;
-            if(null != reviewStatus && !"".equals(reviewStatus)){
-                sendStatus = Integer.valueOf(reviewStatus);
-            }
-            if(null != reviewResult && !"".equals(reviewResult)){
-                sendResult = Integer.valueOf(reviewResult);
-            }
-            List<CaesarReviewTaskDto> caesarReviewTaskDtos =  reviewService.getReviewTasks(loginUserId,taskName,sendStatus,sendResult);
-
+            CurrentUser.Identity identity = CurrentUser.get();
+            if (identity == null) return JsonResponse.fail("登录状态无效");
+            List<CaesarReviewTaskDto> caesarReviewTaskDtos = reviewService.getPendingReviewTasks(
+                    identity.getId(), identity.isSuperAdmin(), taskName);
             return JsonResponse.success(caesarReviewTaskDtos);
         }catch (Exception e){
             e.printStackTrace();
@@ -158,30 +112,49 @@ public class CodeReviewCenterController {
         return JsonResponse.fail("获取任务review列表失败");
     }
 
+    @GetMapping("/getReviewedReviewTaskList")
+    public JsonResponse<List<CaesarReviewTaskDto>> getReviewedReviewTaskList(@RequestParam(required = false) String taskName) {
+        CurrentUser.Identity identity = CurrentUser.get();
+        if (identity == null) return JsonResponse.fail("登录状态无效");
+        return JsonResponse.success(reviewService.getReviewedTasks(identity.getId(), identity.isSuperAdmin(), taskName));
+    }
 
-    @RequestMapping(value = "/submit", method = {RequestMethod.GET, RequestMethod.POST})
+    @GetMapping("/getSelfTestResults")
+    public JsonResponse<List<CaesarTaskTestCaseVo>> getSelfTestResults(@RequestParam int id, @RequestParam int taskId) {
+        CurrentUser.Identity identity = CurrentUser.get();
+        if (identity == null || !reviewService.canViewReview(id, taskId, identity.getId(), identity.isSuperAdmin())) {
+            return JsonResponse.fail("当前用户无权查看该任务的自测结果");
+        }
+        try {
+            Integer taskVersion = reviewService.getReviewTaskVersion(id, taskId);
+            if (taskVersion == null) return JsonResponse.fail("审核节点已处理或任务不可用");
+            return JsonResponse.success(taskExecuteService.getReviewResults(taskId, taskVersion));
+        } catch (Exception e) {
+            logger.warning("获取自测结果失败: " + e.getMessage());
+            return JsonResponse.fail("获取自测结果失败");
+        }
+    }
+
+
+    @PostMapping("/submit")
     public JsonResponse<String> review(
             @RequestParam int id,
             @RequestParam int taskId,
-            @RequestParam int reviewLevel,
-            @RequestParam int reviewStatus,
             @RequestParam int reviewResult,
             @RequestParam String auditMessage
     ) {
         try {
-
-            // 1 调度生效
-//            scheduleCenterService.releaseTask(taskId);
-
-            // 2 更新任务记录
-            if(reviewStatus == 5 && reviewResult == 1){
-                developCenterService.releaseTask(taskId);
+            CurrentUser.Identity identity = CurrentUser.get();
+            if (identity == null) return JsonResponse.fail("登录状态无效");
+            if (reviewResult != 1 && reviewResult != -1) return JsonResponse.fail("审核结果无效");
+            if (!reviewService.canReview(id, taskId, identity.getId(), identity.isSuperAdmin())) {
+                return JsonResponse.fail("当前用户无权审核此任务，或该审核节点已处理");
             }
-
-            // 3 更新数据记录
-            Boolean review = reviewService.review(id, taskId, reviewStatus, reviewResult, auditMessage);
-
-            return JsonResponse.success("审核成功.");
+            int finalStatus = reviewResult == 1 ? 5 : 3;
+            Boolean updated = reviewService.review(id, taskId, finalStatus, reviewResult, auditMessage, identity.getId());
+            if (!Boolean.TRUE.equals(updated)) return JsonResponse.fail("审核记录已更新，请刷新后重试");
+            if (reviewResult == 1) developCenterService.releaseTask(taskId);
+            return JsonResponse.success("审核成功");
 
         }catch (Exception e){
             e.printStackTrace();

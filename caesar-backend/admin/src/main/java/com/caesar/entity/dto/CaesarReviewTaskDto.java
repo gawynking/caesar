@@ -11,10 +11,10 @@ public class CaesarReviewTaskDto {
     int preVersion;
     String submitUsername;
     String codeDesc;
-    int reviewLevel;
     int reviewStatus;
     int reviewResult;
     String createTime;
     String currentCode;
     String lastCode;
+    String auditMessage;
 }

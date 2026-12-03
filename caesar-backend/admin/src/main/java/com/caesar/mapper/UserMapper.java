@@ -64,7 +64,8 @@ public interface UserMapper extends BaseMapper<CaesarUser> {
     @Select("select " +
             "(select count(1) from caesar_team_group where owner_id = #{userId}) + " +
             "(select count(1) from caesar_task where created_user = #{userId} or updated_user = #{userId}) + " +
-            "(select count(1) from caesar_task_review_record where submit_user_id = #{userId} or find_in_set(#{userId}, review_users)) + " +
+            "(select count(1) from caesar_task_review_record where submit_user_id = #{userId}) + " +
+            "(select count(1) from caesar_task_review_record_reviewer where user_id = #{userId}) + " +
             "(select count(1) from caesar_task_review_config where review_user = #{userId}) + " +
             "(select count(1) from caesar_task_template where owner_id = #{userId}) + " +
             "(select count(1) from caesar_datasource where owner_id = #{userId}) + " +

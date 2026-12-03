@@ -12,7 +12,6 @@ import RolePage from './RolePage.vue';
 import DatasourcePage from './DatasourcePage.vue';
 import DevelopPage from './DevelopPage.vue';
 import SchedulePage from './SchedulePage.vue';
-import CodeReview from './CodeReview.vue';
 
 
 export default {
@@ -25,7 +24,6 @@ export default {
         DatasourcePage,
         DevelopPage,
         SchedulePage,
-        CodeReview
     },
     computed: { currentSystemAsideMenu() { return this.selection; } },
     methods:{
@@ -42,8 +40,6 @@ export default {
                 return "DevelopPage";
             }else if(this.currentSystemAsideMenu == "schedule-manager"){
                 return "SchedulePage";
-            }else if(this.currentSystemAsideMenu == "code-review"){
-                return "CodeReview";
             }
 
         }

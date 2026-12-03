@@ -29,6 +29,11 @@
         <div v-else-if="taskListError" class="task-list-state is-error">{{ taskListError }}</div>
         <div v-else-if="asideListData.length === 0" class="task-list-state">{{ filterPattern.trim() ? '没有匹配的任务' : '当前用户组下暂无任务' }}</div>
 
+        <el-menu-item v-if="canAccessReviewCenter" index="review-center">
+            <i class="el-icon-document-checked"></i>
+            <span slot="title">代码审核</span>
+        </el-menu-item>
+
         <el-dialog :visible.sync="dialogVisible" width="min(720px, calc(100vw - 32px))" custom-class="task-create-dialog" :close-on-click-modal="false" :before-close="handleClose">
             <div slot="title" class="task-create-title">
                 <span class="task-create-title-icon" :class="isRealtimeFolder ? 'is-realtime' : 'is-offline'"><i :class="isRealtimeFolder ? 'el-icon-data-line' : 'el-icon-document'"></i></span>
@@ -89,6 +94,7 @@
 
 <script>
 import { developmentApi } from '../services/developmentApi';
+import { reviewApi } from '../services/reviewApi';
 
 export default {
     name: 'TaskManagerAside',
@@ -96,6 +102,7 @@ export default {
         return {
             asideListData: [],
             loginUser: '',
+            canAccessReviewCenter: false,
             menuDbMapping: [],
             dialogVisible: false,
             tasksLoading: false,
@@ -129,6 +136,7 @@ export default {
         this.loginUser = sessionStorage.getItem('loginUser') || '';
         this.loadData(this.filterPattern);
         this.loadMenuDbs();
+        this.loadReviewCapability();
     },
     mounted() {
         this.loginUser = sessionStorage.getItem('loginUser');
@@ -160,6 +168,14 @@ export default {
         }
     },
     methods: {
+        async loadReviewCapability() {
+            try {
+                const response = await reviewApi.getCapability();
+                this.canAccessReviewCenter = Boolean(response.data && response.data.status === 'success' && response.data.data.items);
+            } catch (error) {
+                this.canAccessReviewCenter = false;
+            }
+        },
         menuIcon(menuName) {
             return String(menuName || '').includes('实时') ? 'el-icon-data-line' : 'el-icon-document';
         },

@@ -6,6 +6,7 @@ import com.caesar.entity.CaesarTaskExecuteRecord;
 import com.caesar.entity.CaesarTaskTestCase;
 import com.caesar.entity.dto.CaesarTaskExecuteRecordDto;
 import com.caesar.entity.vo.request.VerificationTestingVo;
+import com.caesar.entity.vo.response.CaesarTaskTestCaseVo;
 import com.caesar.model.JsonResponse;
 
 import java.util.List;
@@ -26,6 +27,8 @@ public interface TaskExecuteService extends IService<CaesarTaskExecuteRecord> {
     Boolean executeTestCase(String taskName, int version, Integer userId);
 
     List<CaesarTaskTestCase> getTestCases(Integer userId, String taskName, Integer testResult);
+
+    List<CaesarTaskTestCaseVo> getReviewResults(int taskId, int taskVersion);
 
     Boolean verificationTesting(VerificationTestingVo verificationTestingVo);
 }
