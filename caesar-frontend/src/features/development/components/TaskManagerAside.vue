@@ -25,6 +25,9 @@
                 </el-menu-item>
             </el-submenu>
         </el-submenu>
+        <div v-if="tasksLoading" class="task-list-state"><i class="el-icon-loading"></i> 正在加载任务</div>
+        <div v-else-if="taskListError" class="task-list-state is-error">{{ taskListError }}</div>
+        <div v-else-if="asideListData.length === 0" class="task-list-state">{{ filterPattern.trim() ? '没有匹配的任务' : '当前用户组下暂无任务' }}</div>
 
         <el-dialog :visible.sync="dialogVisible" width="min(720px, calc(100vw - 32px))" custom-class="task-create-dialog" :close-on-click-modal="false" :before-close="handleClose">
             <div slot="title" class="task-create-title">
@@ -95,6 +98,10 @@ export default {
             loginUser: '',
             menuDbMapping: [],
             dialogVisible: false,
+            tasksLoading: false,
+            taskListError: '',
+            taskSearchTimer: null,
+            taskRequestSequence: 0,
             createTaskForm: { engine: null, groupId: null, databaseName: '', taskName: '' },
             creatingTask: false,
             enginesLoading: false,
@@ -120,7 +127,7 @@ export default {
     props: { filterPattern: { type: String, default: '' } },
     created() {
         this.loginUser = sessionStorage.getItem('loginUser') || '';
-        this.loadData(this.filterPattern || `${this.loginUser}.*`);
+        this.loadData(this.filterPattern);
         this.loadMenuDbs();
     },
     mounted() {
@@ -131,6 +138,7 @@ export default {
     },
     beforeDestroy() {
         window.removeEventListener('click', this.closeContextMenu);
+        clearTimeout(this.taskSearchTimer);
     },
     computed: {
         isRealtimeFolder() { return this.currentMenuItem && this.currentMenuItem.menuIndex === 'realtime-dwd'; },
@@ -147,7 +155,8 @@ export default {
     },
     watch: {
         filterPattern(newFilterText) {
-            this.loadData(newFilterText);
+            clearTimeout(this.taskSearchTimer);
+            this.taskSearchTimer = setTimeout(() => this.loadData(newFilterText), 250);
         }
     },
     methods: {
@@ -167,14 +176,25 @@ export default {
                 this.databasesLoading = false;
             }
         },
-        async loadData(filterText) {
+        async loadData(keyword = '') {
+            const requestSequence = ++this.taskRequestSequence;
+            this.tasksLoading = true;
+            this.taskListError = '';
             try {
-                const response = await developmentApi.listTasks({ partten: filterText });
+                const response = await developmentApi.listTasks({ username: this.loginUser, keyword: (keyword || '').trim() });
                 if (response.data && response.data.status === 'success') {
+                    if (requestSequence !== this.taskRequestSequence) return;
                     this.asideListData = response.data.data.items;
+                } else {
+                    throw new Error(response.data && response.data.message || '任务列表加载失败');
                 }
             } catch (error) {
-                console.error("Failed to load data:", error);
+                if (requestSequence === this.taskRequestSequence) {
+                    this.asideListData = [];
+                    this.taskListError = error.message || '任务列表加载失败';
+                }
+            } finally {
+                if (requestSequence === this.taskRequestSequence) this.tasksLoading = false;
             }
         },
         async loadEngines() {
@@ -294,6 +314,9 @@ export default {
 <style scoped>
 .menu-node-title { display: flex; align-items: center; justify-content: space-between; width: 100%; min-width: 0; }
 .menu-node-title > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-list-state { padding: 18px 16px; color: #94a3b8; font-size: 13px; text-align: center; }
+.task-list-state i { margin-right: 6px; }
+.task-list-state.is-error { color: #dc2626; }
 .task-context-menu { position: fixed; z-index: 3000; min-width: 132px; padding: 5px 0; background: #fff; border: 1px solid var(--caesar-border); border-radius: 6px; box-shadow: 0 8px 22px rgba(15, 23, 42, .14); }
 .context-menu-item { padding: 8px 14px; color: #475569; cursor: pointer; font-size: 13px; }
 .context-menu-item:hover { color: var(--caesar-brand); background: #eff6ff; }

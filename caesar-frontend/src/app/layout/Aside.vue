@@ -26,7 +26,6 @@ export default {
   data() { return { isCollapse: false, asideWidth: '300px', asideCollapseIcon: 'el-icon-s-fold', isVisible: true, loginUser: '', filterText: '' }; },
   mounted() {
     this.loginUser = sessionStorage.getItem('loginUser') || '';
-    this.filterText = `${this.loginUser}.*`;
   },
   watch: { collapsed(value) { this.isCollapse = value; } },
   methods: {

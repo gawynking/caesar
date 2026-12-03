@@ -67,6 +67,37 @@ public interface TaskMapper extends BaseMapper<CaesarTask> {
             "order by t1.update_time desc")
     List<MenuModel> listTaskToMenuByOwnerAndTaskname(String pattern1, String pattern2);
 
+    @Select("select\n" +
+            "\tt4.menu_index as parent_index,\n" +
+            "\tt1.task_name as menu_index,\n" +
+            "\tt1.task_name as menu_name,\n" +
+            "\ttrue as is_leaf\n" +
+            "from caesar_task t1\n" +
+            "join caesar_menu t4 on t1.menu_id = t4.id\n" +
+            "where exists (select 1 from caesar_user_group ug\n" +
+            "              join caesar_user u on u.id = ug.user_id\n" +
+            "              where u.username = #{username} and ug.group_id = t1.group_id)\n" +
+            "  and t1.is_deleted = 0\n" +
+            "  and t1.id = (select max(t2.id) from caesar_task t2 where t2.task_name = t1.task_name and t2.is_deleted = 0)\n" +
+            "order by t1.update_time desc")
+    List<MenuModel> listTaskToMenuByUserPermissions(@Param("username") String username);
+
+    @Select("select\n" +
+            "\tt4.menu_index as parent_index,\n" +
+            "\tt1.task_name as menu_index,\n" +
+            "\tt1.task_name as menu_name,\n" +
+            "\ttrue as is_leaf\n" +
+            "from caesar_task t1\n" +
+            "join caesar_menu t4 on t1.menu_id = t4.id\n" +
+            "where exists (select 1 from caesar_user_group ug\n" +
+            "              join caesar_user u on u.id = ug.user_id\n" +
+            "              where u.username = #{username} and ug.group_id = t1.group_id)\n" +
+            "  and t1.task_name like concat('%', #{keyword}, '%')\n" +
+            "  and t1.is_deleted = 0\n" +
+            "  and t1.id = (select max(t2.id) from caesar_task t2 where t2.task_name = t1.task_name and t2.is_deleted = 0)\n" +
+            "order by t1.update_time desc")
+    List<MenuModel> listTaskToMenuByUserPermissionsAndKeyword(@Param("username") String username, @Param("keyword") String keyword);
+
     @Select("select * from caesar_task where task_name = #{taskName}")
     List<CaesarTask> findByName(String taskName);
 

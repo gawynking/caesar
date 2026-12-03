@@ -38,6 +38,8 @@ public interface DevelopCenterService extends IService<CaesarTask> {
 
     List<MenuModel> listTaskToMenu(String partten);
 
+    List<MenuModel> listTaskToMenuAccessibleToUser(String username, String keyword);
+
     boolean addTask(CaesarTaskDto task);
 
     CaesarTaskVo getCurrentTaskInfo(String taskName);

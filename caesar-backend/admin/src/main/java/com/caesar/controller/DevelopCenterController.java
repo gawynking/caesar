@@ -249,11 +249,17 @@ public class DevelopCenterController {
 
 
     @GetMapping("/listTask")
-    public JsonResponse<List<MenuNode>> listTask(@RequestParam String partten) {
+    public JsonResponse<List<MenuNode>> listTask(@RequestParam(required = false) String partten,
+                                                  @RequestParam(required = false) String username,
+                                                  @RequestParam(required = false) String keyword) {
         try {
             List<MenuModel> caesarMenus = new ArrayList<>();
             caesarMenus.addAll(menuManagerService.listMenuForAside());
-            caesarMenus.addAll(developCenterService.listTaskToMenu(partten));
+            if (username != null && !username.trim().isEmpty()) {
+                caesarMenus.addAll(developCenterService.listTaskToMenuAccessibleToUser(username, keyword));
+            } else {
+                caesarMenus.addAll(developCenterService.listTaskToMenu(partten));
+            }
             List<MenuNode> menuNodes = MenuModel.convert(caesarMenus);
             return JsonResponse.success(menuNodes);
         } catch (Exception e) {

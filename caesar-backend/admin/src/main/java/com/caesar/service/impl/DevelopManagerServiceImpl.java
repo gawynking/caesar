@@ -70,7 +70,7 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
 
     @Override
     public List<MenuModel> listTaskToMenu(String pattern) {
-        pattern = pattern.replaceAll("\\s","");
+        pattern = pattern == null ? "" : pattern.replaceAll("\\s", "");
         if(null == pattern || "".equals(pattern) || ".".equals(pattern) || "*".equals(pattern)){
             return taskMapper.listTaskToMenu();
         }
@@ -89,6 +89,18 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
                 return taskMapper.listTaskToMenuByOwnerAndTaskname(patternStr1, patternStr2);
             }
         }
+    }
+
+    @Override
+    public List<MenuModel> listTaskToMenuAccessibleToUser(String username, String keyword) {
+        if (username == null || username.trim().isEmpty()) {
+            return new ArrayList<>();
+        }
+        String normalizedKeyword = keyword == null ? "" : keyword.trim();
+        if (normalizedKeyword.isEmpty()) {
+            return taskMapper.listTaskToMenuByUserPermissions(username.trim());
+        }
+        return taskMapper.listTaskToMenuByUserPermissionsAndKeyword(username.trim(), normalizedKeyword);
     }
 
 
