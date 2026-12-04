@@ -96,7 +96,7 @@ export default {
       },
       datasourceTypes: {
         1: '测试',
-        3: '生产'
+        2: '生产'
       },
       execEngines: {
         101: 'Hive',

@@ -15,8 +15,6 @@ public class DatasourceUtils {
         for(CaesarDatasource datasource :datasources){
             if(DatasourceType.TEST.getValue() == datasource.getDatasourceType()){
                 datasourceInfo.put("test",datasource.getId());
-            }else if(DatasourceType.PRE_PRODUCTION.getValue() == datasource.getDatasourceType()){
-                datasourceInfo.put("pre",datasource.getId());
             }else if(DatasourceType.PRODUCTION.getValue() == datasource.getDatasourceType()){
                 datasourceInfo.put("prd",datasource.getId());
             }

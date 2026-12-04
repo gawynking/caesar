@@ -6,8 +6,8 @@
         <el-input v-if="isShowFilter()" v-model="filterText" class="aside-filter" prefix-icon="el-icon-search" placeholder="筛选任务" />
       </div>
       <div v-show="!isVisible" class="aside-collapsed-action"><i :class="asideCollapseIcon" @click="asideCollapse"></i></div>
-      <task-manager-aside v-if="currentModule !== 'system'" :filter-pattern="filterText" />
-      <system-manager-aside v-else />
+      <task-manager-aside v-if="currentModule !== 'system'" :filter-pattern="filterText" :menus="menus" />
+      <system-manager-aside v-else :menus="menus" />
     </el-menu>
   </aside>
 </template>
@@ -21,7 +21,8 @@ export default {
     width: { type: Number, default: 300 },
     collapsed: { type: Boolean, default: false },
     currentModule: { type: String, default: 'tasks' },
-    selectedTask: { type: String, default: '' }
+    selectedTask: { type: String, default: '' },
+    menus: { type: Array, default: () => [] }
   },
   data() { return { isCollapse: false, asideWidth: '300px', asideCollapseIcon: 'el-icon-s-fold', isVisible: true, loginUser: '', filterText: '' }; },
   mounted() {
@@ -30,7 +31,7 @@ export default {
   watch: { collapsed(value) { this.isCollapse = value; } },
   methods: {
     asideCollapse() { this.isCollapse = !this.isCollapse; this.$emit('update:collapsed', this.isCollapse); this.asideCollapseIcon = this.isCollapse ? 'el-icon-s-unfold' : 'el-icon-s-fold'; this.isVisible = !this.isCollapse; },
-    setAsideTitle() { return this.currentModule === 'system' ? '系统管理' : '任务管理'; },
+    setAsideTitle() { const index = this.currentModule === 'system' ? 'system' : 'task'; const menu = this.menus.find(item => item.menuIndex === index); return menu ? menu.menuName : ''; },
     isShowFilter() { return this.currentModule !== 'system'; },
     handleSelectTask(index) { this.$emit('select', index); }
   },

@@ -3,13 +3,9 @@
     <fragment class="system-manager-aside">
         <!-- 管理员专属菜单 -->
         <template v-if="isAdmin">
-            <el-menu-item index="user-group-manager">
-                <i class="el-icon-s-custom"></i>
-                <span slot="title">用户组管理</span>
-            </el-menu-item>
-            <el-menu-item index="user-manager">
-                <i class="el-icon-user"></i>
-                <span slot="title">用户管理</span>
+            <el-menu-item v-for="item in systemMenus" :key="item.menuIndex" :index="routeIndex(item.menuIndex)">
+                <i :class="item.menuIndex === 'user-group' ? 'el-icon-s-custom' : 'el-icon-user'"></i>
+                <span slot="title">{{ item.menuName }}</span>
             </el-menu-item>
         </template>
 
@@ -21,6 +17,7 @@ import { systemApi } from '../services/systemApi';
 
 export default {
     name: 'SystemManagerAside',
+    props: { menus: { type: Array, default: () => [] } },
     data() {
         return {
             isAdmin: false 
@@ -29,7 +26,11 @@ export default {
     mounted() {
         this.checkAdminStatus();
     },
+    computed: {
+        systemMenus() { const parent = this.menus.find(item => item.menuIndex === 'system'); return parent ? this.menus.filter(item => item.parentId === parent.id && item.location === 2 && ['user-group', 'user-info'].includes(item.menuIndex)) : []; }
+    },
     methods: {
+        routeIndex(index) { return index === 'user-group' ? 'user-group-manager' : 'user-manager'; },
         async checkAdminStatus() {
             try {
                 const response = await systemApi.getCurrentUser();

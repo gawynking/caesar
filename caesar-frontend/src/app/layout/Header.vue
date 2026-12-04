@@ -5,12 +5,11 @@
             <div><div class="brand-name">CAESAR</div><div class="brand-caption">数据开发平台</div></div>
         </div>
         <el-menu class="header-menu" mode="horizontal" :default-active="activeIndex" @select="handleHeaderMenuSelect">
-            <el-menu-item index="task"><i class="el-icon-s-grid"></i>任务管理</el-menu-item>
-            <el-menu-item index="system"><i class="el-icon-setting"></i>系统管理</el-menu-item>
+            <el-menu-item v-for="item in topMenus" :key="item.menuIndex" :index="item.menuIndex"><i :class="item.menuIndex === 'system' ? 'el-icon-setting' : 'el-icon-s-grid'"></i>{{ item.menuName }}</el-menu-item>
         </el-menu>
         <el-dropdown class="header-user" trigger="click" @command="handleHeaderMenuSelect">
             <span class="user-trigger"><span class="user-avatar">{{ userInitial }}</span>{{ loginUser || '用户' }}<i class="el-icon-arrow-down"></i></span>
-            <el-dropdown-menu slot="dropdown"><el-dropdown-item command="exit">退出登录</el-dropdown-item></el-dropdown-menu>
+            <el-dropdown-menu slot="dropdown"><el-dropdown-item v-for="item in userMenus" :key="item.menuIndex" :command="item.menuIndex">{{ item.menuName }}</el-dropdown-item></el-dropdown-menu>
         </el-dropdown>
     </div>
 </template>
@@ -21,13 +20,15 @@ import { authApi } from '@/features/auth/services/authApi';
 
 export default {
     name: 'Header',
-    props: { activeModule: { type: String, default: 'tasks' } },
+    props: { activeModule: { type: String, default: 'tasks' }, menus: { type: Array, default: () => [] } },
     data() { return { loginUser: '' }; },
     mounted() {
         this.loginUser = sessionStorage.getItem('loginUser');
     },
     computed: {
         activeIndex() { return this.activeModule === 'system' ? 'system' : 'task'; },
+        topMenus() { return this.menus.filter(item => item.location === 1 && item.parentId === 0 && ['task', 'system'].includes(item.menuIndex)); },
+        userMenus() { const userMenu = this.menus.find(item => item.menuIndex === 'user'); return userMenu ? this.menus.filter(item => item.parentId === userMenu.id) : []; },
         userInitial() { return (this.loginUser || 'U').slice(0, 1).toUpperCase(); }
     },
     methods: {

@@ -10,6 +10,9 @@ import java.util.List;
 @Mapper
 public interface MenuMapper extends BaseMapper<CaesarMenu> {
 
+    @Select("select * from caesar_menu where location in (1, 2) order by id")
+    List<CaesarMenu> listNavigationMenus();
+
     @Insert("insert into caesar_menu(\n" +
             "\tparent_id,\n" +
             "\tmenu_index,\n" +

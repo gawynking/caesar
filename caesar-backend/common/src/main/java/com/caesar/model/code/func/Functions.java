@@ -5,6 +5,7 @@ import com.caesar.util.DateUtils;
 
 import java.text.ParseException;
 import java.util.Date;
+import java.util.Calendar;
 
 public class Functions {
 
@@ -34,6 +35,7 @@ public class Functions {
                     etlDate = DateUtils.dateFormat(date, "yyyyMMdd");
                     break;
                 case WEEK:
+                    etlDate = DateUtils.dateFormat(weekStart(date), "yyyyMMdd");
                     break;
                 case MONTH:
                     etlDate = DateUtils.dateFormat(DateUtils.dateParse(DateUtils.getMonthStart(date),"yyyy-MM-dd"),"yyyyMMdd");
@@ -70,6 +72,7 @@ public class Functions {
                     etlDate = DateUtils.dateFormat(date, "yyyy-MM-dd");
                     break;
                 case WEEK:
+                    etlDate = DateUtils.dateFormat(weekStart(date), "yyyy-MM-dd");
                     break;
                 case MONTH:
                     etlDate = DateUtils.getMonthStart(date);
@@ -106,6 +109,7 @@ public class Functions {
                     etlDate = DateUtils.dateFormat(date, "yyyy-MM-dd");
                     break;
                 case WEEK:
+                    etlDate = DateUtils.dateFormat(weekStart(date), "yyyy-MM-dd");
                     break;
                 case MONTH:
                     etlDate = DateUtils.getMonthStart(date);
@@ -142,6 +146,10 @@ public class Functions {
                     etlDate = DateUtils.dateFormat(date, "yyyy-MM-dd");
                     break;
                 case WEEK:
+                    Calendar weekEnd = Calendar.getInstance();
+                    weekEnd.setTime(weekStart(date));
+                    weekEnd.add(Calendar.DAY_OF_MONTH, 6);
+                    etlDate = DateUtils.dateFormat(weekEnd.getTime(), "yyyy-MM-dd");
                     break;
                 case MONTH:
                     etlDate = DateUtils.getMonthEnd(date);
@@ -153,4 +161,12 @@ public class Functions {
     }
 
 
+    private static Date weekStart(Date date) {
+        Calendar calendar = Calendar.getInstance();
+        calendar.setTime(date);
+        calendar.setFirstDayOfWeek(Calendar.MONDAY);
+        int dayOfWeek = calendar.get(Calendar.DAY_OF_WEEK);
+        calendar.add(Calendar.DAY_OF_MONTH, -((dayOfWeek + 5) % 7));
+        return calendar.getTime();
+    }
 }

@@ -121,7 +121,7 @@ public class TaskUtils {
                 datasourceType=1;
                 break;
             case PRODUCTION:
-                datasourceType=3;
+                datasourceType=2;
                 break;
             default:
                 logger.info("执行环境不匹配，请检查配置信息");

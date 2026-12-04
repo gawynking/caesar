@@ -88,7 +88,7 @@
                             @version-change="handleVersionChange"
                             @toggle-edit="handleCodeAreaEdit"
                             @save="handleCodeAreaSave"
-                            @test="handleExecute('test')"
+                            @test="handleExecute('test', $event)"
                             @publish="showPublishDialog"
                             @compare="openVersionCompare(item)"
                             @toggle-maximize="toggleEditorMaximize"
@@ -296,7 +296,7 @@ export default {
             } catch (error) { this.$message.error(error.message || '保存失败'); }
             finally { this.realtimeBusy = false; }
         },
-        async testRealtimeVersion() {
+        async testRealtimeVersion(period = 'day') {
             if (!this.realtimeTask || !this.realtimeCode.trim() || this.realtimeBusy) return;
             this.realtimeBusy = true;
             this.realtimeStatus = '';
@@ -305,7 +305,7 @@ export default {
             try {
                 const response = await developmentApi.execute({
                     taskName: this.realtimeTask.taskName, version: this.realtimeTask.version,
-                    environment: 'test', taskScript: this.realtimeCode
+                    environment: 'test', period, taskScript: this.realtimeCode
                 });
                 if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '测试请求失败');
                 const record = response.data.data.items;
@@ -463,7 +463,7 @@ export default {
             const currentTab = this.editableTabs.find(tab => tab.name === this.editableTabsValue);
             currentTab.dataDevelop.codeArea = code
         },
-        async handleExecute(environment) {
+        async handleExecute(environment, period = 'day') {
             const currentTab = this.editableTabs.find(tab => tab.name === this.editableTabsValue);
             if (!currentTab || currentTab.dataDevelop.isExecuting) return;
             const workspace = currentTab.dataDevelop;
@@ -476,6 +476,7 @@ export default {
                     taskName: currentTab.taskInfo.taskName,
                     version: currentTab.taskInfo.version,
                     environment,
+                    period,
                     taskScript: workspace.codeArea
                 });
                 if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '测试请求失败');

@@ -48,6 +48,11 @@ public class MenuManagerServiceImpl extends ServiceImpl<MenuMapper, CaesarMenu> 
     }
 
     @Override
+    public List<CaesarMenu> listNavigationMenus() {
+        return menuMapper.listNavigationMenus();
+    }
+
+    @Override
     public boolean existsSubtask(int id){
         Integer subtaskNum = menuMapper.findSubtaskNumber(id);
         if(null == subtaskNum || subtaskNum == 0){

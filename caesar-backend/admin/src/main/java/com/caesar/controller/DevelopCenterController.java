@@ -449,6 +449,8 @@ public class DevelopCenterController {
     @PostMapping("/execute")
     public JsonResponse<TaskExecutionLogVo> execute(@RequestBody TaskExecuteVo taskExecuteVo) {
         try {
+            String period = taskExecuteVo.getPeriod() == null ? "day" : taskExecuteVo.getPeriod().toLowerCase();
+            if (!"day".equals(period) && !"week".equals(period) && !"month".equals(period)) return JsonResponse.fail("执行周期必须选择day、week或者month");
             CaesarTaskExecuteRecordDto taskExecuteRecordDto = new CaesarTaskExecuteRecordDto();
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(taskExecuteVo.getTaskName(), taskExecuteVo.getVersion());
             if (currentTaskInfo == null) return JsonResponse.fail("任务版本不存在");
@@ -456,7 +458,7 @@ public class DevelopCenterController {
             taskExecuteRecordDto.setEnvironment(taskExecuteVo.getEnvironment());
             taskExecuteRecordDto.setTaskScript(taskExecuteVo.getTaskScript());
             taskExecuteRecordDto.setParameter("{}");
-            taskExecuteRecordDto.setPeriod("day");
+            taskExecuteRecordDto.setPeriod(period);
             taskExecuteRecordDto.setUuid(UUID.randomUUID().toString().replace("-", ""));
             taskExecuteRecordDto.setPlanUuid(taskExecuteRecordDto.getUuid());
             taskExecuteService.execute(taskExecuteRecordDto);
@@ -486,7 +488,7 @@ public class DevelopCenterController {
                 return JsonResponse.fail("回刷任务信息不完整");
             }
             String period = taskRefreshVo.getPeriod() == null ? "" : taskRefreshVo.getPeriod().toLowerCase();
-            if (!"day".equals(period) && !"month".equals(period)) return JsonResponse.fail("回刷周期必须选择day或者month");
+            if (!"day".equals(period) && !"week".equals(period) && !"month".equals(period)) return JsonResponse.fail("回刷周期必须选择day、week或者month");
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(taskRefreshVo.getTaskName(), taskRefreshVo.getVersion());
             if (currentTaskInfo == null) return JsonResponse.fail("任务版本不存在");
 
@@ -510,7 +512,7 @@ public class DevelopCenterController {
                 record.setPeriod(period);
                 record.setUserId(userId);
                 records.add(record);
-                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : DateUtils.addMonth(cursor, 1);
+                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : "week".equals(period) ? DateUtils.dateAdd(cursor, 7, false) : DateUtils.addMonth(cursor, 1);
             }
 
             CaesarTaskExecutePlan plan = BeanConverterTools.convert(taskRefreshVo, CaesarTaskExecutePlan.class);

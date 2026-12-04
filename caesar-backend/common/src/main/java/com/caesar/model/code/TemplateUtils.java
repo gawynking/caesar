@@ -59,6 +59,9 @@ public class TemplateUtils {
                     parameter.put("end_date", "$(date -d \"yesterday\" +\"%Y-%m-%d\")");
                     break;
                 case WEEK:
+                    parameter.put("etl_date", "$(date -d \"yesterday -$(( $(date -d yesterday +%u) - 1 )) days\" +\"%Y-%m-%d\")");
+                    parameter.put("start_date", "$(date -d \"yesterday -$(( $(date -d yesterday +%u) - 1 )) days\" +\"%Y-%m-%d\")");
+                    parameter.put("end_date", "$(date -d \"yesterday +$(( 7 - $(date -d yesterday +%u) )) days\" +\"%Y-%m-%d\")");
                     break;
                 case MONTH:
                     parameter.put("etl_date", "$(date -d \"yesterday\" +\"%Y-%m-%d\")");

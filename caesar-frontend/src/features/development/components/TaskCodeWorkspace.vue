@@ -11,9 +11,14 @@
         <el-button v-if="allowCompare" size="mini" plain icon="el-icon-copy-document" :disabled="versions.length < 2 || busy" @click="$emit('compare')">版本比对</el-button>
       </span>
       <span class="main-code-editor-menu-right">
+        <el-select v-model="testPeriod" size="mini" class="test-period-select" :disabled="busy" aria-label="测试执行周期">
+          <el-option label="按日" value="day" />
+          <el-option label="按周" value="week" />
+          <el-option label="按月" value="month" />
+        </el-select>
         <el-button size="mini" plain :icon="readOnly ? 'el-icon-edit-outline' : 'el-icon-lock'" :disabled="!canEdit || busy" @click="$emit('toggle-edit')">{{ readOnly ? '开始编辑' : '结束编辑' }}</el-button>
         <el-button size="mini" type="primary" plain icon="el-icon-document-checked" :loading="busy" :disabled="!canSave" @click="$emit('save')">保存</el-button>
-        <el-button size="mini" type="primary" plain icon="el-icon-video-play" :loading="busy" :disabled="!canTest" @click="$emit('test')">测试</el-button>
+        <el-button size="mini" type="primary" plain icon="el-icon-video-play" :loading="busy" :disabled="!canTest" @click="$emit('test', testPeriod)">测试</el-button>
         <el-button size="mini" type="primary" plain icon="el-icon-upload2" :loading="busy" :disabled="!canPublish" @click="$emit('publish')">发布</el-button>
       </span>
     </div>
@@ -46,7 +51,7 @@ import MonacoEditor from '@/shared/components/code/MonacoEditor.vue';
 export default {
   name: 'TaskCodeWorkspace',
   components: { MonacoEditor },
-  data() { return { logExpanded: false, logHeight: 220, logMaximized: false, logExpandedBeforeMaximize: false, resizingLog: false }; },
+  data() { return { testPeriod: 'day', logExpanded: false, logHeight: 220, logMaximized: false, logExpandedBeforeMaximize: false, resizingLog: false }; },
   props: {
     value: { type: String, default: '' },
     version: { type: [String, Number], default: null },
@@ -127,6 +132,7 @@ export default {
 </script>
 
 <style scoped>
+.test-period-select { width: 88px; }
 .develop-workspace{width:100%;min-height:calc(100vh - 220px);padding:0;display:flex;flex-direction:column}.develop-workspace-maximized{position:fixed;inset:0;z-index:3000;width:100vw;height:100vh;min-height:0;padding:0;background:#fff}.develop-workspace-maximized .develop-editor-area{min-height:0}.develop-workspace-maximized .develop-editor-area ::v-deep .monaco-editor-container{height:calc(100vh - 44px);min-height:0}.develop-workspace-maximized.has-log-panel:not(.has-execution-log) .develop-editor-area ::v-deep .monaco-editor-container{height:calc(100vh - 82px)}.develop-field-label{flex:0 0 auto;color:#475569;font-size:13px;font-weight:600}.develop-version-select{width:220px;max-width:32vw}.version-option-meta{float:right;margin-left:30px;color:#94a3b8;font-size:12px}.develop-toolbar{display:flex;align-items:center;gap:16px;min-height:44px;margin:0;padding:5px 12px;background:#f8fafc;border-bottom:1px solid #e2e8f0}.develop-toolbar .main-code-editor-menu-left{flex:0 0 auto;gap:7px;margin:0;color:#475569;font-size:13px;font-weight:600}.develop-toolbar .main-code-editor-menu-left i{color:#2563eb}.develop-toolbar .main-code-editor-menu-right{flex-wrap:wrap;gap:8px}.develop-toolbar .main-code-editor-menu-right .el-button{margin-left:0}.main-code-editor-menu{display:flex;justify-content:space-between;margin-right:20px;font-size:16px}.main-code-editor-menu-left{display:flex;align-items:center;justify-content:left;margin-inline:20px}.main-code-editor-menu-right{display:flex;align-items:center;justify-content:right}.main-code-editor-area{margin-top:10px}.develop-editor-area{position:relative;flex:1;min-height:420px;margin:0;background:#fff}.editor-maximize-icon{position:absolute;top:10px;right:18px;z-index:5;display:grid;place-items:center;width:30px;height:30px;padding:0;color:#64748b;background:#fff;border:1px solid #e2e8f0;border-radius:5px;cursor:pointer;box-shadow:0 2px 6px rgba(15,23,42,.08)}.editor-maximize-icon:hover,.editor-maximize-icon:focus{color:#2563eb;border-color:#93c5fd;outline:none}.develop-editor-area ::v-deep .monaco-editor-container{width:100%;height:calc(100vh - 225px);min-height:420px;border:0;border-radius:0}.has-execution-log .develop-editor-area ::v-deep .monaco-editor-container{height:calc(100vh - 480px);min-height:280px}.develop-workspace-maximized.has-execution-log .develop-editor-area ::v-deep .monaco-editor-container{height:calc(100vh - 230px);min-height:240px}.realtime-status{padding:7px 14px;color:#475569;background:#eff6ff;border-bottom:1px solid #dbeafe;font-size:12px}.execution-log-panel{flex:0 0 170px;min-height:120px;max-height:260px;display:flex;flex-direction:column;border-top:1px solid #dce4ef;background:#fff}.execution-log-panel.is-collapsed{flex:0 0 38px;min-height:38px;max-height:38px}.execution-log-header{height:38px;flex:none;display:flex;align-items:center;gap:10px;padding:0 14px;color:#334155;background:#f8fafc;border-bottom:1px solid #e8edf4;font-size:12px}.execution-log-header .el-button{margin-left:auto}.execution-log-content{flex:1;min-height:0;margin:0;padding:10px 14px;overflow:auto;color:#cbd5e1;background:#111827;white-space:pre-wrap;word-break:break-word;font:12px/1.6 Menlo,Monaco,Consolas,monospace}.realtime-toolbar{min-height:44px}@media(max-width:900px){.develop-toolbar{flex-wrap:wrap}.develop-version-select{width:170px}}
 </style>
 

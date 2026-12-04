@@ -8,6 +8,7 @@ public class TaskExecuteVo {
     String taskName;
     int version;
     String environment;
+    String period;
     String taskScript;
 
 }

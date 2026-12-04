@@ -19,6 +19,8 @@ public interface MenuManagerService extends IService<CaesarMenu> {
 
     List<MenuModel> listMenuForAside();
 
+    List<CaesarMenu> listNavigationMenus();
+
     boolean existsSubtask(int id);
 
     boolean isTaskFolder(int parentId);

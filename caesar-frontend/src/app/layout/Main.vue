@@ -3,11 +3,11 @@
     <div class="main-toolbar">
       <span class="main-kicker">WORKSPACE</span>
       <span class="main-separator">/</span>
-      <span>{{ currentModule === 'tasks' ? (selection === 'review-center' ? '代码审核' : '任务管理') : '系统管理' }}</span>
-      <el-button v-if="currentModule === 'tasks' && selection !== 'review-center'" class="params-entry" size="mini" plain icon="el-icon-document" @click="openParamsDialog">内置参数</el-button>
+      <span>{{ pageTitle }}</span>
+      <el-button v-if="currentModule === 'tasks' && selection !== 'code-review'" class="params-entry" size="mini" plain icon="el-icon-document" @click="openParamsDialog">内置参数</el-button>
     </div>
     <section class="main-content">
-      <code-review-center v-if="currentModule === 'tasks' && selection === 'review-center'" />
+      <code-review-center v-if="currentModule === 'tasks' && selection === 'code-review' && menus.some(item => item.menuIndex === 'code-review')" />
       <task-manager-main v-else-if="currentModule === 'tasks'" :selected-task="selection" />
       <system-manager-main v-else :selection="selection" />
     </section>
@@ -30,7 +30,8 @@ import SystemManagerMain from '@/features/system/components/SystemManagerMain.vu
 import { developmentApi } from '@/features/development/services/developmentApi';
 export default {
   name: 'Main', components: { TaskManagerMain, CodeReviewCenter, SystemManagerMain },
-  props: { currentModule: { type: String, default: 'tasks' }, selection: { type: String, default: '' } },
+  props: { currentModule: { type: String, default: 'tasks' }, selection: { type: String, default: '' }, menus: { type: Array, default: () => [] } },
+  computed: { pageTitle() { const index = this.selection === 'code-review' ? 'code-review' : this.currentModule === 'system' ? 'system' : 'task'; const menu = this.menus.find(item => item.menuIndex === index); return menu ? menu.menuName : ''; } },
   data() { return { paramsVisible: false, paramsLoading: false, paramsError: '', paramList: [] }; },
   methods: {
     async openParamsDialog() {

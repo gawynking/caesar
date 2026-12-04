@@ -1,11 +1,11 @@
 <!-- src/views/Home.vue -->
 <template>
   <div class="home-shell">
-    <Header :active-module="currentModule" @module-change="changeModule" />
+    <Header :active-module="currentModule" :menus="navigationMenus" @module-change="changeModule" />
     <div class="home-workspace" :class="{ 'is-resizing': resizingAside }" :style="{ '--aside-width': asideCollapsed ? '64px' : asideWidth + 'px' }">
-      <Aside :width="asideWidth" :collapsed.sync="asideCollapsed" :current-module="currentModule" :selected-task="selection" @select="selectWorkspaceItem" />
+      <Aside :width="asideWidth" :collapsed.sync="asideCollapsed" :current-module="currentModule" :selected-task="selection" :menus="navigationMenus" @select="selectWorkspaceItem" />
       <div class="layout-resizer" :class="{ 'is-dragging': resizingAside }" role="separator" aria-orientation="vertical" aria-label="调整侧边栏宽度" @mousedown="startAsideResize" @touchstart.prevent="startAsideResize"><span></span></div>
-      <Main :current-module="currentModule" :selection="selection" />
+      <Main :current-module="currentModule" :selection="selection" :menus="navigationMenus" />
     </div>
   </div>
 </template>
@@ -14,6 +14,7 @@
 import Header from '@/app/layout/Header.vue';
 import Aside from '@/app/layout/Aside.vue';
 import Main from '@/app/layout/Main.vue';
+import { developmentApi } from '@/features/development/services/developmentApi';
 
 export default {
   name: 'Home',
@@ -22,14 +23,20 @@ export default {
     Aside,
     Main,
   },
-  data() { return { asideWidth: 300, asideCollapsed: false, resizingAside: false }; },
+  data() { return { asideWidth: 300, asideCollapsed: false, resizingAside: false, navigationMenus: [] }; },
   computed: {
     currentModule() { return this.$route.params.module === 'system' ? 'system' : 'tasks'; },
     selection() { return this.$route.params.selection || ''; }
   },
-  mounted() { window.addEventListener('mousemove', this.resizeAside); window.addEventListener('mouseup', this.stopAsideResize); window.addEventListener('touchmove', this.resizeAside, { passive: false }); window.addEventListener('touchend', this.stopAsideResize); },
+  mounted() { this.loadNavigation(); window.addEventListener('mousemove', this.resizeAside); window.addEventListener('mouseup', this.stopAsideResize); window.addEventListener('touchmove', this.resizeAside, { passive: false }); window.addEventListener('touchend', this.stopAsideResize); },
   beforeDestroy() { window.removeEventListener('mousemove', this.resizeAside); window.removeEventListener('mouseup', this.stopAsideResize); window.removeEventListener('touchmove', this.resizeAside); window.removeEventListener('touchend', this.stopAsideResize); document.body.classList.remove('is-resizing-aside'); },
   methods: {
+    async loadNavigation() {
+      try {
+        const response = await developmentApi.getNavigation();
+        if (response.data && response.data.status === 'success') this.navigationMenus = response.data.data.items || [];
+      } catch (error) { this.navigationMenus = []; }
+    },
     changeModule(module) {
       const target = module === 'system' ? 'system' : 'tasks';
       if (this.$route.params.module === target && !this.$route.params.selection) return;

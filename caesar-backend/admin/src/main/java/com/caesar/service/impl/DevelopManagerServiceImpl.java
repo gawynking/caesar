@@ -117,7 +117,9 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
             if(null == extendProperties){
                 return false;
             }else {
-                taskDto.setTaskType(Integer.valueOf(extendProperties.getInteger("task_type")));
+                Integer taskType = extendProperties.getInteger("task_type");
+                if (taskType == null || (taskType != 1 && taskType != 2)) return false;
+                taskDto.setTaskType(taskType);
             }
             if (taskDto.getTaskType() == 2 && taskDto.getEngine() != EngineEnum.FLINK.getTag()) {
                 return false;

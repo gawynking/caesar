@@ -4,8 +4,7 @@ package com.caesar.enums;
 public enum DatasourceType {
 
     TEST(1, "测试"),
-    PRE_PRODUCTION(2, "预发"),
-    PRODUCTION(3, "生产");
+    PRODUCTION(2, "生产");
 
     private final int value;
     private final String description;

@@ -29,9 +29,9 @@
         <div v-else-if="taskListError" class="task-list-state is-error">{{ taskListError }}</div>
         <div v-else-if="asideListData.length === 0" class="task-list-state">{{ filterPattern.trim() ? '没有匹配的任务' : '当前用户组下暂无任务' }}</div>
 
-        <el-menu-item v-if="canAccessReviewCenter" index="review-center">
+        <el-menu-item v-if="canAccessReviewCenter && reviewMenu" :index="reviewMenu.menuIndex">
             <i class="el-icon-document-checked"></i>
-            <span slot="title">代码审核</span>
+            <span slot="title">{{ reviewMenu.menuName }}</span>
         </el-menu-item>
 
         <el-dialog :visible.sync="dialogVisible" width="min(720px, calc(100vw - 32px))" custom-class="task-create-dialog" :close-on-click-modal="false" :before-close="handleClose">
@@ -131,7 +131,7 @@ export default {
             contextY: 0
         }
     },
-    props: { filterPattern: { type: String, default: '' } },
+    props: { filterPattern: { type: String, default: '' }, menus: { type: Array, default: () => [] } },
     created() {
         this.loginUser = sessionStorage.getItem('loginUser') || '';
         this.loadData(this.filterPattern);
@@ -149,7 +149,8 @@ export default {
         clearTimeout(this.taskSearchTimer);
     },
     computed: {
-        isRealtimeFolder() { return this.currentMenuItem && this.currentMenuItem.menuIndex === 'realtime-dwd'; },
+        reviewMenu() { const taskMenu = this.menus.find(item => item.menuIndex === 'task'); return taskMenu && this.menus.find(item => item.menuIndex === 'code-review' && item.parentId === taskMenu.id && item.location === 2); },
+        isRealtimeFolder() { return this.currentMenuItem && String(this.currentMenuItem.menuIndex || '').startsWith('realtime-'); },
         namingPreview() {
             const databaseName = this.createTaskForm.databaseName || '';
             const taskName = this.createTaskForm.taskName || '';
@@ -200,7 +201,7 @@ export default {
                 const response = await developmentApi.listTasks({ username: this.loginUser, keyword: (keyword || '').trim() });
                 if (response.data && response.data.status === 'success') {
                     if (requestSequence !== this.taskRequestSequence) return;
-                    this.asideListData = response.data.data.items;
+                    this.asideListData = (response.data.data.items || []).filter(item => item.menuIndex !== 'code-review');
                 } else {
                     throw new Error(response.data && response.data.message || '任务列表加载失败');
                 }

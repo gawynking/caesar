@@ -1,6 +1,7 @@
 import http from '@/shared/api/http';
 
 export const developmentApi = {
+  getNavigation() { return http.get('/menu/navigation'); },
   getMenuDatabases() { return http.get('/develop/getMenuDbs'); },
   listTasks(params) { return http.get('/develop/listTask', { params }); },
   getEngines() { return http.get('/develop/getEngines'); },

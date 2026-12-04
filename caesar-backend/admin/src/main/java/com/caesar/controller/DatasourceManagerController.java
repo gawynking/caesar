@@ -27,6 +27,9 @@ public class DatasourceManagerController {
 
     @PostMapping("/addDatasource")
     public JsonResponse<String> addDatasource(@RequestBody CaesarDatasourceVo datasource){
+        if (datasource.getDatasourceType() != 1 && datasource.getDatasourceType() != 2) {
+            return JsonResponse.fail("数据源类型必须选择测试或生产");
+        }
         try {
             CaesarDatasource caesarDatasource = BeanConverterTools.convert(datasource, CaesarDatasource.class);
             caesarDatasource.setOwnerId(userManagerService.getUserIdFromUserName(datasource.getOwnerName()));

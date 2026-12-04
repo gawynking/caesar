@@ -1,6 +1,7 @@
 package com.caesar.controller;
 
 import com.caesar.entity.dto.CaesarMenuDto;
+import com.caesar.entity.CaesarMenu;
 import com.caesar.entity.vo.CaesarMenuVo;
 import com.caesar.model.JsonResponse;
 import com.caesar.service.MenuManagerService;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.logging.Logger;
+import java.util.List;
 
 
 @RestController
@@ -19,6 +21,11 @@ public class MenuManagerController {
 
     @Autowired
     MenuManagerService menuManagerService;
+
+    @GetMapping("/navigation")
+    public JsonResponse<List<CaesarMenu>> navigation() {
+        return JsonResponse.success(menuManagerService.listNavigationMenus());
+    }
 
 
     @PostMapping("/addFolder")

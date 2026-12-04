@@ -143,7 +143,7 @@ public class TaskWorkbenchController {
                 Object success = cycle.get("isSuccess");
                 cycle.put("cycleStatus", id == null ? "QUEUED" : endTime == null ? "RUNNING" : success != null && Integer.parseInt(success.toString()) == 1 ? "SUCCESS" : "FAILED");
                 cycles.add(cycle);
-                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : DateUtils.addMonth(cursor, 1);
+                cursor = nextCycle(cursor, period);
                 index++;
             }
             return cycles;
@@ -157,10 +157,16 @@ public class TaskWorkbenchController {
             int count = 0;
             while (DateUtils.dateCompare(cursor, last) <= 0 && count < 10000) {
                 count++;
-                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : DateUtils.addMonth(cursor, 1);
+                cursor = nextCycle(cursor, period);
             }
             return count;
         } catch (ParseException e) { throw new IllegalArgumentException("回刷计划日期格式无效", e); }
+    }
+
+    private Date nextCycle(Date date, String period) throws ParseException {
+        return "day".equals(period) ? DateUtils.dateAdd(date, 1, false)
+                : "week".equals(period) ? DateUtils.dateAdd(date, 7, false)
+                : DateUtils.addMonth(date, 1);
     }
 
     @GetMapping("/dqc")
