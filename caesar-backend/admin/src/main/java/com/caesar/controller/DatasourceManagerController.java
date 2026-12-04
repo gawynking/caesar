@@ -1,5 +1,7 @@
 package com.caesar.controller;
 
+import com.alibaba.fastjson.JSON;
+import com.alibaba.fastjson.JSONObject;
 import com.caesar.entity.CaesarDatasource;
 import com.caesar.entity.vo.CaesarDatasourceVo;
 import com.caesar.model.JsonResponse;
@@ -59,7 +61,17 @@ public class DatasourceManagerController {
     @GetMapping("/getDatasourceList")
     public JsonResponse<List<CaesarDatasource>> getDatasourceList(){
         try {
-            return JsonResponse.success(datasourceService.list());
+            List<CaesarDatasource> rows = datasourceService.list();
+            for (CaesarDatasource row : rows) {
+                try {
+                    JSONObject info = JSON.parseObject(row.getDatasourceInfo());
+                    if (info != null) {
+                        info.remove("password");
+                        row.setDatasourceInfo(info.toJSONString());
+                    } else row.setDatasourceInfo("{}");
+                } catch (Exception ignored) { row.setDatasourceInfo("{}"); }
+            }
+            return JsonResponse.success(rows);
         }catch (Exception e){
             e.printStackTrace();
         }

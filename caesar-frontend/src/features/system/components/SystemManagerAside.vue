@@ -3,8 +3,8 @@
     <fragment class="system-manager-aside">
         <!-- 管理员专属菜单 -->
         <template v-if="isAdmin">
-            <el-menu-item v-for="item in systemMenus" :key="item.menuIndex" :index="routeIndex(item.menuIndex)">
-                <i :class="item.menuIndex === 'user-group' ? 'el-icon-s-custom' : 'el-icon-user'"></i>
+            <el-menu-item v-for="item in systemMenus" :key="item.menuIndex" :index="item.menuIndex">
+                <i :class="menuIcon(item.menuIndex)"></i>
                 <span slot="title">{{ item.menuName }}</span>
             </el-menu-item>
         </template>
@@ -27,10 +27,20 @@ export default {
         this.checkAdminStatus();
     },
     computed: {
-        systemMenus() { const parent = this.menus.find(item => item.menuIndex === 'system'); return parent ? this.menus.filter(item => item.parentId === parent.id && item.location === 2 && ['user-group', 'user-info'].includes(item.menuIndex)) : []; }
+        systemMenus() { const parent = this.menus.find(item => item.menuIndex === 'system'); return parent ? this.menus.filter(item => item.parentId === parent.id && item.location === 2) : []; }
     },
     methods: {
-        routeIndex(index) { return index === 'user-group' ? 'user-group-manager' : 'user-manager'; },
+        menuIcon(index) {
+            const icons = {
+                'user-group': 'el-icon-s-custom',
+                'user-info': 'el-icon-user',
+                datasource: 'el-icon-coin',
+                'directory-mapping': 'el-icon-connection',
+                'dqc-library': 'el-icon-document-checked',
+                'review-config': 'el-icon-s-check'
+            };
+            return icons[index] || 'el-icon-menu';
+        },
         async checkAdminStatus() {
             try {
                 const response = await systemApi.getCurrentUser();

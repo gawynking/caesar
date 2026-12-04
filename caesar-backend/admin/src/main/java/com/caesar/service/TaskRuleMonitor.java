@@ -83,15 +83,16 @@ public class TaskRuleMonitor {
             for (Map<String, Object> rule : rules) {
                 try {
                     LocalDate metricDate = LocalDate.now();
-                    double current = scalar(connection, resolveDateTokens((String) rule.get("sql_text"), metricDate));
                     String kind = (String) rule.get("rule_kind");
+                    double[] metrics = metrics(connection, DqcPeriodSql.resolve((String) rule.get("sql_text"), metricDate, (String) rule.get("period_unit"), kind), !"SQL".equals(kind));
+                    double current = metrics[0];
                     boolean triggered;
                     String details;
                     if ("SQL".equals(kind)) {
                         triggered = current > 0;
                         details = "SQL 监控值=" + current + "，预期为 0";
                     } else {
-                        double baseline = scalar(connection, resolveDateTokens((String) rule.get("baseline_sql"), metricDate));
+                        double baseline = metrics[1];
                         double change = baseline == 0 ? (current == 0 ? 0 : 100) : Math.abs((current - baseline) / baseline * 100);
                         double threshold = ((Number) rule.get("threshold_percent")).doubleValue();
                         triggered = change > threshold;
@@ -106,24 +107,19 @@ public class TaskRuleMonitor {
         }
     }
 
-    private double scalar(Connection connection, String sql) throws Exception {
-        if (sql == null || !sql.trim().matches("(?is)^select\\b[\\s\\S]*") || sql.replaceFirst(";\\s*$", "").contains(";"))
+    private double[] metrics(Connection connection, String sql, boolean comparison) throws Exception {
+        if (sql == null || !sql.trim().matches("(?is)^(select|with)\\b[\\s\\S]*") || sql.replaceFirst(";\\s*$", "").contains(";"))
             throw new IllegalArgumentException("仅支持单条 SELECT SQL");
         try (Statement statement = connection.createStatement()) {
             statement.setQueryTimeout(15);
             statement.setMaxRows(1);
             try (ResultSet result = statement.executeQuery(sql)) {
                 if (!result.next() || result.getObject(1) == null) throw new IllegalArgumentException("监控 SQL 必须返回数值");
-                return Double.parseDouble(result.getObject(1).toString());
+                if (comparison && (result.getMetaData().getColumnCount() < 2 || result.getObject(2) == null))
+                    throw new IllegalArgumentException("同环比 SQL 必须返回本期和上期两个数值");
+                return new double[] { Double.parseDouble(result.getObject(1).toString()), comparison ? Double.parseDouble(result.getObject(2).toString()) : 0 };
             }
         }
-    }
-
-    private String resolveDateTokens(String sql, LocalDate date) {
-        if (sql == null) return null;
-        return sql.replace("${current_date}", date.toString())
-                .replace("${previous_date}", date.minusDays(1).toString())
-                .replace("${year_ago_date}", date.minusYears(1).toString());
     }
 
     private void alert(String taskName, String source, Long sourceId, int userId, String message) {

@@ -49,6 +49,10 @@ insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_ty
 -- 系统管理
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(11,2, 'user-group', '用户组管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(12,2, 'user-info', '用户管理', 2, 2, 1,null);
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(22,2, 'datasource', '数据源管理', 2, 2, 1,null);
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(23,2, 'directory-mapping', '目录与数据库映射', 2, 2, 1,null);
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(25,2, 'dqc-library', 'DQC 规则库', 2, 2, 1,null);
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(26,2, 'review-config', '审核配置', 2, 2, 1,null);
 
 -- 根节点
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(0, 0, 'root', '根页面', 0, 0, 1,null);
@@ -430,7 +434,7 @@ create table caesar_dqc_rule(
     rule_name            varchar(128) not null                                                    comment '规则名称',
     rule_kind            varchar(16) not null                                                     comment '规则类型: SQL/MOM/YOY',
     sql_text             mediumtext not null                                                      comment '指标SQL',
-    baseline_sql         mediumtext default null                                                  comment '环比/同比基准SQL',
+    period_unit          varchar(16) not null default 'day'                                      comment '对比周期: day/week/month',
     threshold_percent   decimal(10,2) default null                                                comment '同环比变化阈值百分比',
     alert_user_id        int not null                                                             comment '预警负责人',
     enabled              tinyint not null default 1                                               comment '是否启用',
@@ -457,6 +461,7 @@ create table caesar_dqc_rule_library(
     description               varchar(512) not null                                                    comment '规则说明',
     rule_kind                 varchar(16) not null                                                     comment '规则类型: SQL/MOM/YOY',
     sql_template              mediumtext not null                                                      comment '监控SQL模板',
+    period_unit               varchar(16) not null default 'day'                                      comment '对比周期: day/week/month',
     default_threshold         decimal(10,2) default null                                               comment '默认变化阈值百分比',
     requires_column           tinyint not null default 0                                               comment '是否需要字段',
     requires_partition_column tinyint not null default 0                                               comment '是否需要分区字段',
@@ -470,18 +475,19 @@ create table caesar_dqc_rule_library(
 comment 'DQC内置规则库'
 ;
 
-insert into caesar_dqc_rule_library(rule_code, category, rule_name, description, rule_kind, sql_template, default_threshold, requires_column, requires_partition_column)
+insert into caesar_dqc_rule_library(rule_code, category, rule_name, description, rule_kind, period_unit, sql_template, default_threshold, requires_column, requires_partition_column)
 values
-    ('ROW_COUNT_ZERO', '完整性', '空表/无产出', '目标表没有任何数据时触发，适用于需要保证任务产出数据的表。', 'SQL',
+    ('ROW_COUNT_ZERO', '完整性', '空表/无产出', '目标表没有任何数据时触发，适用于需要保证任务产出数据的表。', 'SQL', 'day',
      'SELECT CASE WHEN COUNT(*)=0 THEN 1 ELSE 0 END FROM {{task_table}}', null, 0, 0),
-    ('ROW_COUNT_MOM', '数据量', '行数日环比', '比较当前分区与前一日分区的行数变化，超过配置阈值时触发。', 'MOM',
-     'SELECT COUNT(*) FROM {{task_table}} WHERE {{partition_column}}=''${current_date}''', 30, 0, 1),
-    ('ROW_COUNT_YOY', '数据量', '行数年同比', '比较当前分区与一年前同日分区的行数变化，超过配置阈值时触发。', 'YOY',
-     'SELECT COUNT(*) FROM {{task_table}} WHERE {{partition_column}}=''${current_date}''',50, 0, 1),
-    ('COLUMN_NULLS', '完整性', '字段空值', '所选字段存在 NULL 时触发。', 'SQL',
+    ('ROW_COUNT_MOM', '数据量', '行数日环比', '比较当前分区与前一日分区的行数变化，超过配置阈值时触发。', 'MOM', 'day',
+     'SELECT current_period.metric AS current_metric, previous_period.metric AS previous_metric FROM (SELECT COUNT(*) AS metric FROM {{task_table}} WHERE {{partition_column}} >= ''${current_period_start}'' AND {{partition_column}} < ''${current_period_end}'') current_period CROSS JOIN (SELECT COUNT(*) AS metric FROM {{task_table}} WHERE {{partition_column}} >= ''${previous_period_start}'' AND {{partition_column}} < ''${previous_period_end}'') previous_period', 30, 0, 1),
+    ('ROW_COUNT_YOY', '数据量', '行数年同比', '比较当前分区与一年前同日分区的行数变化，超过配置阈值时触发。', 'YOY', 'day',
+     'SELECT current_period.metric AS current_metric, previous_period.metric AS previous_metric FROM (SELECT COUNT(*) AS metric FROM {{task_table}} WHERE {{partition_column}} >= ''${current_period_start}'' AND {{partition_column}} < ''${current_period_end}'') current_period CROSS JOIN (SELECT COUNT(*) AS metric FROM {{task_table}} WHERE {{partition_column}} >= ''${previous_period_start}'' AND {{partition_column}} < ''${previous_period_end}'') previous_period', 50, 0, 1),
+    ('COLUMN_NULLS', '完整性', '字段空值', '所选字段存在 NULL 时触发。', 'SQL', 'day',
      'SELECT COUNT(*) FROM {{task_table}} WHERE {{column_name}} IS NULL', null, 1, 0),
-    ('COLUMN_DUPLICATES', '唯一性', '字段重复值', '所选字段出现重复值时触发，适用于业务主键或唯一键检查。', 'SQL',
+    ('COLUMN_DUPLICATES', '唯一性', '字段重复值', '所选字段出现重复值时触发，适用于业务主键或唯一键检查。', 'SQL', 'day',
      'SELECT COUNT(*) FROM (SELECT {{column_name}} FROM {{task_table}} WHERE {{column_name}} IS NOT NULL GROUP BY {{column_name}} HAVING COUNT(*)>1) dqc_duplicates', null, 1, 0);
+
 
 
 

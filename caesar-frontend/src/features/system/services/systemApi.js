@@ -1,6 +1,12 @@
 import http from '@/shared/api/http';
 
 export const systemApi = {
+  getMaintenanceOptions() { return http.get('/system-maintenance/options'); },
+  listMaintenance(resource) { return http.get(`/system-maintenance/${resource}`); },
+  createMaintenance(resource, payload) { return http.post(`/system-maintenance/${resource}`, payload); },
+  updateMaintenance(resource, id, payload) { return http.put(`/system-maintenance/${resource}/${id}`, payload); },
+  deleteMaintenance(resource, id) { return http.delete(`/system-maintenance/${resource}/${id}`); },
+  testDatasource(id) { return http.post(`/system-maintenance/datasources/${id}/test`); },
   getCurrentUser() { return http.get('/auth/current'); },
   getUsers() { return http.get('/user/getUserList'); },
   addUser(payload) { return http.post('/user/addUser', payload); },

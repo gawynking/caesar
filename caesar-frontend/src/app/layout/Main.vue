@@ -9,7 +9,7 @@
     <section class="main-content">
       <code-review-center v-if="currentModule === 'tasks' && selection === 'code-review' && menus.some(item => item.menuIndex === 'code-review')" />
       <task-manager-main v-else-if="currentModule === 'tasks'" :selected-task="selection" />
-      <system-manager-main v-else :selection="selection" />
+      <system-manager-main v-else :selection="selection" :menus="menus" />
     </section>
     <el-dialog title="内置参数" :visible.sync="paramsVisible" width="640px" append-to-body class="params-dialog">
       <p class="params-intro">离线与实时开发共用的内置参数，由后端任务执行程序解析。</p>

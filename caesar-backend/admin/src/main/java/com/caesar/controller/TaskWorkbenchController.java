@@ -172,13 +172,13 @@ public class TaskWorkbenchController {
     @GetMapping("/dqc")
     public JsonResponse<List<Map<String, Object>>> dqc(@RequestParam String taskName) {
         if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
-        return JsonResponse.success(jdbc.queryForList("SELECT d.id, d.library_code libraryCode, d.rule_name ruleName, d.rule_kind ruleKind, d.sql_text sqlText, d.baseline_sql baselineSql, d.threshold_percent thresholdPercent, d.alert_user_id alertUserId, u.username alertUsername, d.enabled, d.last_metric_value lastValue, d.last_checked_at lastCheckedAt FROM caesar_dqc_rule d JOIN caesar_user u ON u.id=d.alert_user_id WHERE d.task_name=? ORDER BY d.id", taskName));
+        return JsonResponse.success(jdbc.queryForList("SELECT d.id, d.library_code libraryCode, d.rule_name ruleName, d.rule_kind ruleKind, d.period_unit periodUnit, d.sql_text sqlText, d.threshold_percent thresholdPercent, d.alert_user_id alertUserId, u.username alertUsername, d.enabled, d.last_metric_value lastValue, d.last_checked_at lastCheckedAt FROM caesar_dqc_rule d JOIN caesar_user u ON u.id=d.alert_user_id WHERE d.task_name=? ORDER BY d.id", taskName));
     }
 
     @GetMapping("/dqc/library")
     public JsonResponse<List<Map<String, Object>>> dqcLibrary(@RequestParam String taskName) {
         if (!taskExists(taskName)) return JsonResponse.fail("任务不存在");
-        return JsonResponse.success(jdbc.queryForList("SELECT l.rule_code ruleCode,l.category,l.rule_name ruleName,l.description,l.rule_kind ruleKind,l.default_threshold defaultThreshold,l.requires_column requiresColumn,l.requires_partition_column requiresPartitionColumn,CASE WHEN d.id IS NULL THEN 0 ELSE 1 END applied FROM caesar_dqc_rule_library l LEFT JOIN caesar_dqc_rule d ON d.task_name=? AND d.library_code=l.rule_code WHERE l.enabled=1 ORDER BY l.category,l.id", taskName));
+        return JsonResponse.success(jdbc.queryForList("SELECT l.rule_code ruleCode,l.category,l.rule_name ruleName,l.description,l.rule_kind ruleKind,l.period_unit periodUnit,l.default_threshold defaultThreshold,l.requires_column requiresColumn,l.requires_partition_column requiresPartitionColumn,CASE WHEN d.id IS NULL THEN 0 ELSE 1 END applied FROM caesar_dqc_rule_library l LEFT JOIN caesar_dqc_rule d ON d.task_name=? AND d.library_code=l.rule_code WHERE l.enabled=1 ORDER BY l.category,l.id", taskName));
     }
 
     @PostMapping("/dqc/library/apply")
@@ -215,23 +215,20 @@ public class TaskWorkbenchController {
                 if (needsColumn && column.isEmpty()) return JsonResponse.fail(library.get("rule_name") + "需要填写监控字段");
                 if (needsPartition && partition.isEmpty()) return JsonResponse.fail(library.get("rule_name") + "需要填写日期分区字段");
                 String sql = String.valueOf(library.get("sql_template")).replace("{{task_table}}", table);
-                String baseline = library.get("baseline_sql_template") == null ? null : String.valueOf(library.get("baseline_sql_template"));
                 if (needsColumn) {
                     String quotedColumn = quoteIdentifier(column, "监控字段");
                     sql = sql.replace("{{column_name}}", quotedColumn);
-                    if (baseline != null) baseline = baseline.replace("{{column_name}}", quotedColumn);
                 }
                 if (needsPartition) {
                     String quotedPartition = quoteIdentifier(partition, "日期分区字段");
                     sql = sql.replace("{{partition_column}}", quotedPartition);
-                    if (baseline != null) baseline = baseline.replace("{{partition_column}}", quotedPartition);
                 }
                 Double threshold = library.get("default_threshold") == null ? null : Double.valueOf(library.get("default_threshold").toString());
                 if (body.get("thresholdPercent") != null && !body.get("thresholdPercent").toString().trim().isEmpty()) {
                     threshold = number(body.get("thresholdPercent"));
                     if (threshold == null || threshold < 0 || threshold > 10000) return JsonResponse.fail("变化阈值须在0到10000之间");
                 }
-                jdbc.update("INSERT INTO caesar_dqc_rule(task_name,library_code,rule_name,rule_kind,sql_text,baseline_sql,threshold_percent,alert_user_id,enabled) VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE rule_name=VALUES(rule_name),rule_kind=VALUES(rule_kind),sql_text=VALUES(sql_text),baseline_sql=VALUES(baseline_sql),threshold_percent=VALUES(threshold_percent),alert_user_id=VALUES(alert_user_id),enabled=1", taskName, code, library.get("rule_name"), library.get("rule_kind"), sql, baseline, threshold, owner);
+                jdbc.update("INSERT INTO caesar_dqc_rule(task_name,library_code,rule_name,rule_kind,period_unit,sql_text,threshold_percent,alert_user_id,enabled) VALUES(?,?,?,?,?,?,?,?,1) ON DUPLICATE KEY UPDATE rule_name=VALUES(rule_name),rule_kind=VALUES(rule_kind),period_unit=VALUES(period_unit),sql_text=VALUES(sql_text),threshold_percent=VALUES(threshold_percent),alert_user_id=VALUES(alert_user_id),enabled=1", taskName, code, library.get("rule_name"), library.get("rule_kind"), library.get("period_unit"), sql, threshold, owner);
                 applied++;
             }
             return JsonResponse.success("已应用 " + applied + " 条规则");
@@ -246,7 +243,9 @@ public class TaskWorkbenchController {
             String kind = value(body, "ruleKind").toUpperCase();
             if (!kind.equals("SQL") && !kind.equals("MOM") && !kind.equals("YOY")) return JsonResponse.fail("规则类型无效");
             String sql = selectSql(value(body, "sqlText"));
-            String baseline = kind.equals("SQL") ? null : selectSql(value(body, "baselineSql"));
+            String period = value(body, "periodUnit");
+            if (period.isEmpty()) period = "day";
+            if (!period.equals("day") && !period.equals("week") && !period.equals("month")) return JsonResponse.fail("周期只能是日、周、月");
             String name = required(value(body, "ruleName"), 128);
             String libraryCode = value(body, "libraryCode");
             int owner = userId(value(body, "alertUsername"));
@@ -255,8 +254,8 @@ public class TaskWorkbenchController {
             if (!kind.equals("SQL") && (threshold == null || threshold < 0 || threshold > 10000)) return JsonResponse.fail("变化阈值无效");
             int enabled = flag(body.get("enabled"));
             Long id = id(body.get("id"));
-            if (id == null) jdbc.update("INSERT INTO caesar_dqc_rule(task_name,library_code,rule_name,rule_kind,sql_text,baseline_sql,threshold_percent,alert_user_id,enabled) VALUES(?,?,?,?,?,?,?,?,?)", taskName, libraryCode.isEmpty() ? null : libraryCode, name, kind, sql, baseline, threshold, owner, enabled);
-            else if (jdbc.update("UPDATE caesar_dqc_rule SET library_code=?,rule_name=?,rule_kind=?,sql_text=?,baseline_sql=?,threshold_percent=?,alert_user_id=?,enabled=? WHERE id=? AND task_name=?", libraryCode.isEmpty() ? null : libraryCode, name, kind, sql, baseline, threshold, owner, enabled, id, taskName) == 0) return JsonResponse.fail("DQC 规则不存在");
+            if (id == null) jdbc.update("INSERT INTO caesar_dqc_rule(task_name,library_code,rule_name,rule_kind,period_unit,sql_text,threshold_percent,alert_user_id,enabled) VALUES(?,?,?,?,?,?,?,?,?)", taskName, libraryCode.isEmpty() ? null : libraryCode, name, kind, period, sql, threshold, owner, enabled);
+            else if (jdbc.update("UPDATE caesar_dqc_rule SET library_code=?,rule_name=?,rule_kind=?,period_unit=?,sql_text=?,threshold_percent=?,alert_user_id=?,enabled=? WHERE id=? AND task_name=?", libraryCode.isEmpty() ? null : libraryCode, name, kind, period, sql, threshold, owner, enabled, id, taskName) == 0) return JsonResponse.fail("DQC 规则不存在");
             return JsonResponse.success("保存成功");
         } catch (IllegalArgumentException e) { return JsonResponse.fail(e.getMessage()); }
     }
