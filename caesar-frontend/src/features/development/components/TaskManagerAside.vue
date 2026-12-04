@@ -2,14 +2,14 @@
 <template>
     <fragment class="task-manager-aside">
 
-        <el-submenu v-for="item in asideListData" :key="item.menuIndex" :index="item.menuIndex" v-if="!item.isLeaf">
+        <el-submenu v-for="item in asideListData" :key="item.menuIndex" :index="item.menuIndex" v-if="!item.isLeaf && hasMenu(item.menuIndex)">
             <template slot="title">
                 <i :class="menuIcon(item.menuName)"></i>
                 <span>{{ item.menuName }}</span>
             </template>
 
             <el-submenu v-for="child in item.children" :key="child.menuIndex" :index="child.menuIndex"
-                v-if="!child.isLeaf">
+                v-if="!child.isLeaf && hasMenu(child.menuIndex)">
 
                 <template slot="title">
                     <div class="menu-node-title" @contextmenu.prevent="openContextMenu($event, child, 'folder')">
@@ -169,6 +169,7 @@ export default {
         }
     },
     methods: {
+        hasMenu(index) { return this.menus.some(item => item.menuIndex === index); },
         async loadReviewCapability() {
             try {
                 const response = await reviewApi.getCapability();

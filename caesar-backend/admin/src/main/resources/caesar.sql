@@ -51,6 +51,7 @@ insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_ty
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(12,2, 'user-info', '用户管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(22,2, 'datasource', '数据源管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(23,2, 'directory-mapping', '目录与数据库映射', 2, 2, 1,null);
+insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(24,2, 'role-management', '角色管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(25,2, 'dqc-library', 'DQC 规则库', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(26,2, 'review-config', '审核配置', 2, 2, 1,null);
 
@@ -84,10 +85,15 @@ create table caesar_role_menu(
     menu_id     int                                                                      comment '菜单ID',
     create_time timestamp not null default current_timestamp                             comment '创建时间戳',
     update_time timestamp not null default current_timestamp on update current_timestamp comment '更新时间戳',
-    primary key(id)
+    primary key(id),
+    unique key uq_role_menu(role_id, menu_id)
 ) engine = innodb default charset=utf8mb4
 comment '角色权限表'
 ;
+
+insert into caesar_role_menu(role_id, menu_id)
+select r.id, m.id from caesar_role r join caesar_menu m on m.menu_index in ('task','offline','offline-ods','offline-dw','offline-ads','realtime','realtime-ods','realtime-dw','realtime-ads','code-review','user','exit')
+where r.id in (2,3,4);
 
 
 -- 用户角色表
@@ -98,7 +104,8 @@ create table caesar_user_role(
     role_id     int not null                                                             comment '角色ID',
     create_time timestamp not null default current_timestamp                             comment '创建时间戳',
     update_time timestamp not null default current_timestamp on update current_timestamp comment '更新时间戳',
-    primary key(id)
+    primary key(id),
+    unique key uq_user_role(user_id, role_id)
 ) engine = innodb default charset=utf8mb4
 comment '用户表'
 ;

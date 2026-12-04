@@ -6,11 +6,18 @@ import com.caesar.entity.vo.CaesarMenuVo;
 import com.caesar.model.JsonResponse;
 import com.caesar.service.MenuManagerService;
 import com.caesar.tool.BeanConverterTools;
+import com.caesar.security.CurrentUser;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.logging.Logger;
 import java.util.List;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.Set;
+import java.util.HashSet;
+import java.util.stream.Collectors;
 
 
 @RestController
@@ -22,9 +29,28 @@ public class MenuManagerController {
     @Autowired
     MenuManagerService menuManagerService;
 
+    @Autowired
+    JdbcTemplate jdbc;
+
     @GetMapping("/navigation")
     public JsonResponse<List<CaesarMenu>> navigation() {
-        return JsonResponse.success(menuManagerService.listNavigationMenus());
+        List<CaesarMenu> all = menuManagerService.listNavigationMenus();
+        CurrentUser.Identity user = CurrentUser.get();
+        if (user == null || user.isSuperAdmin()) return JsonResponse.success(all);
+        Set<Integer> visible = new HashSet<>(jdbc.queryForList(
+                "SELECT DISTINCT rm.menu_id FROM caesar_role_menu rm JOIN caesar_user_role ur ON ur.role_id=rm.role_id WHERE ur.user_id=? AND rm.menu_id IS NOT NULL",
+                Integer.class, user.getId()));
+        Map<Integer, CaesarMenu> byId = new HashMap<>();
+        for (CaesarMenu menu : all) byId.put(menu.getId(), menu);
+        for (CaesarMenu menu : all) if ("user".equals(menu.getMenuIndex()) || "exit".equals(menu.getMenuIndex())) visible.add(menu.getId());
+        for (Integer id : new HashSet<>(visible)) {
+            CaesarMenu current = byId.get(id);
+            while (current != null && current.getParentId() > 0) {
+                visible.add(current.getParentId());
+                current = byId.get(current.getParentId());
+            }
+        }
+        return JsonResponse.success(all.stream().filter(menu -> visible.contains(menu.getId())).collect(Collectors.toList()));
     }
 
 

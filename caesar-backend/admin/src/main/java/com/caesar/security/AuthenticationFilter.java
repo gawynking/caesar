@@ -35,7 +35,7 @@ public class AuthenticationFilter extends OncePerRequestFilter {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "登录状态无效或已过期");
             return;
         }
-        boolean superAdmin = "admin".equals(user.getUsername()) && Boolean.TRUE.equals(userService.validAdminUser("admin"));
+        boolean superAdmin = Boolean.TRUE.equals(userService.validAdminUser(user.getUsername()));
         CurrentUser.set(new CurrentUser.Identity(user.getId(), user.getUsername(), superAdmin));
         try {
             chain.doFilter(request, response);

@@ -7,6 +7,7 @@ import com.caesar.entity.vo.CaesarUserVo;
 import com.caesar.mapper.UserGroupMapper;
 import com.caesar.mapper.UserMapper;
 import com.caesar.service.UserManagerService;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import javax.annotation.Resource;
@@ -22,6 +23,9 @@ public class UserManagerServiceImpl extends ServiceImpl<UserMapper, CaesarUser> 
     @Resource
     UserGroupMapper userGroupMapper;
 
+    @Resource
+    JdbcTemplate jdbc;
+
 
     @Override
     public Integer getUserIdFromUserName(String userName) {
@@ -29,8 +33,14 @@ public class UserManagerServiceImpl extends ServiceImpl<UserMapper, CaesarUser> 
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean save(CaesarUser user) {
-        return userMapper.save(user);
+        if (!userMapper.save(user)) return false;
+        Integer userId = userMapper.getUserIdFromUserName(user.getUsername());
+        if (userId != null && !"admin".equals(user.getUsername())) {
+            jdbc.update("INSERT INTO caesar_user_role(user_id,role_id) SELECT ?,4 FROM caesar_role WHERE id=4", userId);
+        }
+        return true;
     }
 
     @Override

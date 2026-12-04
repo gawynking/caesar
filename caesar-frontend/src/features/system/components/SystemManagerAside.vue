@@ -34,6 +34,7 @@ export default {
             const icons = {
                 'user-group': 'el-icon-s-custom',
                 'user-info': 'el-icon-user',
+                'role-management': 'el-icon-key',
                 datasource: 'el-icon-coin',
                 'directory-mapping': 'el-icon-connection',
                 'dqc-library': 'el-icon-document-checked',
