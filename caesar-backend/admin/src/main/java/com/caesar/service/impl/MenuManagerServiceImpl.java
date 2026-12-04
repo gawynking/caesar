@@ -22,6 +22,7 @@ public class MenuManagerServiceImpl extends ServiceImpl<MenuMapper, CaesarMenu> 
     @Override
     public boolean addFolder(CaesarMenuDto menu) {
         CaesarMenu caesarMenu = BeanConverterTools.convert(menu, CaesarMenu.class);
+        caesarMenu.setSortOrder(menuMapper.nextSortOrder(caesarMenu.getParentId()));
         return menuMapper.addFolder(caesarMenu);
     }
 

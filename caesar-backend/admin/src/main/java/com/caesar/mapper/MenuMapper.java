@@ -10,7 +10,7 @@ import java.util.List;
 @Mapper
 public interface MenuMapper extends BaseMapper<CaesarMenu> {
 
-    @Select("select * from caesar_menu where location in (1, 2) order by id")
+    @Select("select * from caesar_menu where location in (1, 2) order by parent_id, sort_order, id")
     List<CaesarMenu> listNavigationMenus();
 
     @Insert("insert into caesar_menu(\n" +
@@ -19,7 +19,8 @@ public interface MenuMapper extends BaseMapper<CaesarMenu> {
             "\tmenu_name,\n" +
             "\tlocation,\n" +
             "\tnode_type,\n" +
-            "\tmenu_type\n" +
+            "\tmenu_type,\n" +
+            "\tsort_order\n" +
             ")\n" +
             "values(\n" +
             "\t#{parentId}, \n" +
@@ -27,9 +28,13 @@ public interface MenuMapper extends BaseMapper<CaesarMenu> {
             "\t#{menuName},\n" +
             "\t#{location}, \n" +
             "\t#{nodeType}, \n" +
-            "\t#{menuType} \n" +
+            "\t#{menuType},\n" +
+            "\t#{sortOrder} \n" +
             ")")
     boolean addFolder(CaesarMenu menu);
+
+    @Select("select coalesce(max(sort_order),0)+100 from caesar_menu where parent_id=#{parentId}")
+    int nextSortOrder(int parentId);
 
     @Select("select * from caesar_menu where id = #{id}")
     CaesarMenu findById(Integer id);
@@ -47,7 +52,7 @@ public interface MenuMapper extends BaseMapper<CaesarMenu> {
             "\tcase when t1.node_type = 2 then true else false end as is_leaf\n" +
             "from caesar_menu t1 \n" +
             "join caesar_menu t2 on t1.parent_id = t2.id \n" +
-            "where t1.location = 2")
+            "where t1.location = 2 order by t2.sort_order,t2.id,t1.sort_order,t1.id")
     List<MenuModel> listMenuForAside();
 
     @Select("select id as menuId\n" +

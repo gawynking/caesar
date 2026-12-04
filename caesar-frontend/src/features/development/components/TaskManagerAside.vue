@@ -2,13 +2,14 @@
 <template>
     <fragment class="task-manager-aside">
 
-        <el-submenu v-for="item in asideListData" :key="item.menuIndex" :index="item.menuIndex" v-if="!item.isLeaf && hasMenu(item.menuIndex)">
+        <fragment v-for="item in orderedTaskMenus" :key="item.menuIndex">
+        <el-submenu v-if="!item.isLeaf" :index="item.menuIndex">
             <template slot="title">
                 <i :class="menuIcon(item.menuName)"></i>
                 <span>{{ item.menuName }}</span>
             </template>
 
-            <el-submenu v-for="child in item.children" :key="child.menuIndex" :index="child.menuIndex"
+            <el-submenu v-for="child in orderedChildren(item.children)" :key="child.menuIndex" :index="child.menuIndex"
                 v-if="!child.isLeaf && hasMenu(child.menuIndex)">
 
                 <template slot="title">
@@ -25,14 +26,11 @@
                 </el-menu-item>
             </el-submenu>
         </el-submenu>
+        <el-menu-item v-else :index="item.menuIndex"><i class="el-icon-document-checked"></i><span slot="title">{{ item.menuName }}</span></el-menu-item>
+        </fragment>
         <div v-if="tasksLoading" class="task-list-state"><i class="el-icon-loading"></i> 正在加载任务</div>
         <div v-else-if="taskListError" class="task-list-state is-error">{{ taskListError }}</div>
-        <div v-else-if="asideListData.length === 0" class="task-list-state">{{ filterPattern.trim() ? '没有匹配的任务' : '当前用户组下暂无任务' }}</div>
-
-        <el-menu-item v-if="canAccessReviewCenter && reviewMenu" :index="reviewMenu.menuIndex">
-            <i class="el-icon-document-checked"></i>
-            <span slot="title">{{ reviewMenu.menuName }}</span>
-        </el-menu-item>
+        <div v-else-if="orderedTaskMenus.length === 0" class="task-list-state">{{ filterPattern.trim() ? '没有匹配的任务' : '当前用户组下暂无任务' }}</div>
 
         <el-dialog :visible.sync="dialogVisible" width="min(720px, calc(100vw - 32px))" custom-class="task-create-dialog" :close-on-click-modal="false" :before-close="handleClose">
             <div slot="title" class="task-create-title">
@@ -150,6 +148,7 @@ export default {
     },
     computed: {
         reviewMenu() { const taskMenu = this.menus.find(item => item.menuIndex === 'task'); return taskMenu && this.menus.find(item => item.menuIndex === 'code-review' && item.parentId === taskMenu.id && item.location === 2); },
+        orderedTaskMenus() { const items = this.asideListData.filter(item => !item.isLeaf && this.hasMenu(item.menuIndex)); if (this.canAccessReviewCenter && this.reviewMenu) items.push({ ...this.reviewMenu, isLeaf: true }); return items.sort((a, b) => this.menuOrder(a.menuIndex) - this.menuOrder(b.menuIndex)); },
         isRealtimeFolder() { return this.currentMenuItem && String(this.currentMenuItem.menuIndex || '').startsWith('realtime-'); },
         namingPreview() {
             const databaseName = this.createTaskForm.databaseName || '';
@@ -170,6 +169,8 @@ export default {
     },
     methods: {
         hasMenu(index) { return this.menus.some(item => item.menuIndex === index); },
+        menuOrder(index) { const menu = this.menus.find(item => item.menuIndex === index); return menu ? Number(menu.sortOrder) || 1000 : 1000; },
+        orderedChildren(children) { return (children || []).slice().sort((a, b) => this.menuOrder(a.menuIndex) - this.menuOrder(b.menuIndex)); },
         async loadReviewCapability() {
             try {
                 const response = await reviewApi.getCapability();

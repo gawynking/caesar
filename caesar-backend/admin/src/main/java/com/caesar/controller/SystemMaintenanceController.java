@@ -33,7 +33,7 @@ public class SystemMaintenanceController {
         options.put("groups", jdbc.queryForList("SELECT id,group_name groupName FROM caesar_team_group ORDER BY group_name"));
         options.put("users", jdbc.queryForList("SELECT u.id,u.username,ug.group_id groupId FROM caesar_user u JOIN caesar_user_group ug ON ug.user_id=u.id WHERE u.is_activated=1 ORDER BY u.username"));
         options.put("engines", jdbc.queryForList("SELECT id,engine_type engineType FROM caesar_engine ORDER BY id"));
-        options.put("folders", jdbc.queryForList("SELECT m.id,m.menu_index menuIndex,m.menu_name menuName,p.menu_name parentName FROM caesar_menu m JOIN caesar_menu p ON p.id=m.parent_id WHERE m.location=2 AND m.node_type=1 AND p.menu_index IN ('offline','realtime') ORDER BY m.id"));
+        options.put("folders", jdbc.queryForList("SELECT m.id,m.menu_index menuIndex,m.menu_name menuName,p.menu_name parentName FROM caesar_menu m JOIN caesar_menu p ON p.id=m.parent_id WHERE m.location=2 AND m.node_type=1 AND p.menu_index IN ('offline','realtime') ORDER BY p.sort_order,p.id,m.sort_order,m.id"));
         return JsonResponse.success(options);
     }
 

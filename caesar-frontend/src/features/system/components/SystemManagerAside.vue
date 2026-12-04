@@ -27,7 +27,7 @@ export default {
         this.checkAdminStatus();
     },
     computed: {
-        systemMenus() { const parent = this.menus.find(item => item.menuIndex === 'system'); return parent ? this.menus.filter(item => item.parentId === parent.id && item.location === 2) : []; }
+        systemMenus() { const parent = this.menus.find(item => item.menuIndex === 'system'); return parent ? this.menus.filter(item => item.parentId === parent.id && item.location === 2).sort((a, b) => (Number(a.sortOrder) || 1000) - (Number(b.sortOrder) || 1000) || a.id - b.id) : []; }
     },
     methods: {
         menuIcon(index) {

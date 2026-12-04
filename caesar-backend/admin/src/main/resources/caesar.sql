@@ -15,6 +15,7 @@ create table caesar_menu(
     location          int                                                                      comment '位置: 1-头部菜单栏 2-侧边菜单栏',
     node_type         int                                                                      comment '类型: 0-根节点 1-分支节点 2-叶子节点',
     menu_type         int                                                                      comment '菜单类型: 1-静态菜单 2-动态菜单',
+    sort_order        int not null default 1000                                                comment '同级菜单显示顺序，按100留间隔',
     extend_properties varchar(512)                                                             comment '扩展属性,JSON格式',
     create_time       timestamp not null default current_timestamp                             comment '创建时间戳',
     update_time       timestamp not null default current_timestamp on update current_timestamp comment '更新时间戳',
@@ -58,6 +59,16 @@ insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_ty
 -- 根节点
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(0, 0, 'root', '根页面', 0, 0, 1,null);
 update caesar_menu set id = 0 where menu_index = 'root';
+update caesar_menu set sort_order = case menu_index
+    when 'root' then 0
+    when 'task' then 100 when 'system' then 200 when 'user' then 300 when 'exit' then 100
+    when 'offline' then 100 when 'realtime' then 200 when 'code-review' then 300
+    when 'offline-ods' then 100 when 'offline-dw' then 200 when 'offline-ads' then 300
+    when 'realtime-ods' then 100 when 'realtime-dw' then 200 when 'realtime-ads' then 300
+    when 'user-group' then 100 when 'user-info' then 200 when 'role-management' then 300
+    when 'review-config' then 400 when 'dqc-library' then 500
+    when 'directory-mapping' then 600 when 'datasource' then 700
+    else 1000 end;
 
 
 -- 菜单角色表

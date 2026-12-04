@@ -14,6 +14,7 @@ public class CaesarMenu extends BaseEntity{
     int location;
     int nodeType;
     int menuType;
+    int sortOrder;
     String extendProperties;
 
 }
