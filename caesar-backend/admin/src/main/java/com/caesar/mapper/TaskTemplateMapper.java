@@ -10,8 +10,8 @@ public interface TaskTemplateMapper extends BaseMapper<CaesarTaskTemplate> {
 
     @Select("select task_script " +
             "from caesar_task_template " +
-            "where task_type = #{taskType} " +
+            "where engine = #{engine} " +
             "  and owner_id = #{createdUser} " +
-            "  and is_default = 1")
-    String getTaskTemplateScriptFromOwnerAndTasktype(int createdUser, int taskType);
+            "  and is_default = 1 order by id desc limit 1")
+    String getTaskTemplateScriptFromOwnerAndEngine(int createdUser, int engine);
 }

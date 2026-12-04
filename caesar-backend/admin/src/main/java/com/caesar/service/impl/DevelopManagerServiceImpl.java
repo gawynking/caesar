@@ -143,7 +143,7 @@ public class DevelopManagerServiceImpl extends ServiceImpl<TaskMapper, CaesarTas
             taskTemplateDto.setEngine(engine);
             taskTemplateDto.setGroupName(groupName);
 
-            String taskScript = taskTemplateMapper.getTaskTemplateScriptFromOwnerAndTasktype(taskDto.getCreatedUser(),taskDto.getTaskType());
+            String taskScript = taskTemplateMapper.getTaskTemplateScriptFromOwnerAndEngine(taskDto.getCreatedUser(),taskDto.getEngine());
             if(null == taskScript) taskScript = this.getCodeTemplate(EngineEnum.fromEngine(engine));
             taskScript = TemplateAssembler.taskTemplateAssembler(taskScript, taskTemplateDto);
             taskDto.setTaskScript(taskScript);

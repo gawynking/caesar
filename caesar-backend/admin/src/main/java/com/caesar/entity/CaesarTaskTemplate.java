@@ -6,7 +6,7 @@ import lombok.Data;
 public class CaesarTaskTemplate extends BaseEntity{
 
     String tempName;
-    int taskType;
+    int engine;
     int ownerId;
     int isDefault;
     String taskScript;

@@ -7,6 +7,7 @@ export const systemApi = {
   updateMaintenance(resource, id, payload) { return http.put(`/system-maintenance/${resource}/${id}`, payload); },
   deleteMaintenance(resource, id) { return http.delete(`/system-maintenance/${resource}/${id}`); },
   testDatasource(id) { return http.post(`/system-maintenance/datasources/${id}/test`); },
+  getTaskTemplateCatalog() { return http.get('/system-maintenance/task-templates/catalog'); },
   getRoleOverview() { return http.get('/role-management'); },
   saveRoleMenus(roleId, menuIds) { return http.put(`/role-management/roles/${roleId}/menus`, { menuIds }); },
   changeRoleMembers(roleId, action, userIds) { return http.post(`/role-management/roles/${roleId}/members/${action}`, { userIds }); },

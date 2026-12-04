@@ -55,6 +55,7 @@ insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_ty
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(24,2, 'role-management', '角色管理', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(25,2, 'dqc-library', 'DQC 规则库', 2, 2, 1,null);
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(26,2, 'review-config', '审核配置', 2, 2, 1,null);
+insert into caesar_menu (parent_id, menu_index, menu_name, location, node_type, menu_type, sort_order) values(2, 'task-template', '任务模板管理', 2, 2, 1,800);
 
 -- 根节点
 insert into caesar_menu (id, parent_id, menu_index, menu_name, location, node_type, menu_type,extend_properties) values(0, 0, 'root', '根页面', 0, 0, 1,null);
@@ -67,7 +68,7 @@ update caesar_menu set sort_order = case menu_index
     when 'realtime-ods' then 100 when 'realtime-dw' then 200 when 'realtime-ads' then 300
     when 'user-group' then 100 when 'user-info' then 200 when 'role-management' then 300
     when 'review-config' then 400 when 'dqc-library' then 500
-    when 'directory-mapping' then 600 when 'datasource' then 700
+    when 'directory-mapping' then 600 when 'datasource' then 700 when 'task-template' then 800
     else 1000 end;
 
 
@@ -103,7 +104,7 @@ comment '角色权限表'
 ;
 
 insert into caesar_role_menu(role_id, menu_id)
-select r.id, m.id from caesar_role r join caesar_menu m on m.menu_index in ('task','offline','offline-ods','offline-dw','offline-ads','realtime','realtime-ods','realtime-dw','realtime-ads','code-review','user','exit')
+select r.id, m.id from caesar_role r join caesar_menu m on m.menu_index in ('task','offline','offline-ods','offline-dw','offline-ads','realtime','realtime-ods','realtime-dw','realtime-ads','code-review','system','task-template','user','exit')
 where r.id in (2,3,4);
 
 
@@ -237,14 +238,15 @@ comment '任务表'
 drop table if exists caesar_task_template;
 create table caesar_task_template(
     id          int not null auto_increment                                              comment '模板ID',
-    temp_name   varchar(256)                                                             comment '模板名称',
-    task_type   int                                                                      comment '任务类型: 1-离线任务 2-实时任务',
-    owner_id    int                                                                      comment '创建人',
-    is_default  int default 0                                                            comment '是否默认: 1-是 0-否',
-    task_script mediumtext                                                               comment '模板脚本',
+    temp_name   varchar(256) not null                                                    comment '模板名称',
+    engine      int not null                                                             comment '资源模板对应的执行引擎',
+    owner_id    int not null                                                             comment '创建人',
+    is_default  int not null default 0                                                   comment '是否默认: 1-是 0-否',
+    task_script mediumtext not null                                                      comment '模板脚本',
     create_time timestamp not null default current_timestamp                             comment '创建时间戳',
     update_time timestamp not null default current_timestamp on update current_timestamp comment '更新时间戳',
-    primary key(id)
+    primary key(id),
+    key idx_task_template_owner_engine(owner_id,engine,is_default)
 ) engine = innodb default charset=utf8mb4
 comment '任务模板表'
 ;

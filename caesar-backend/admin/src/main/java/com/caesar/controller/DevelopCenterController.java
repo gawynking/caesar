@@ -279,8 +279,10 @@ public class DevelopCenterController {
 
         try {
             Integer menuId = menuManagerService.getMenuIdFromMenuIndex(addTaskVo.getMenuIndex());
-            Integer createdUser = userManagerService.getUserIdFromUserName(addTaskVo.getCreatedUserName());
-            Integer updatedUser = userManagerService.getUserIdFromUserName(addTaskVo.getUpdatedUserName());
+            CurrentUser.Identity identity = CurrentUser.get();
+            if (identity == null) return JsonResponse.fail("登录状态无效");
+            Integer createdUser = identity.getId();
+            Integer updatedUser = identity.getId();
 
             CaesarTaskDto caesarTaskDto = BeanConverterTools.convert(addTaskVo, CaesarTaskDto.class);
             caesarTaskDto.setMenuId(menuId);
