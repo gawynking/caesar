@@ -4,7 +4,6 @@ import com.caesar.entity.dto.CaesarReviewTaskDto;
 import com.caesar.entity.dto.CaesarTaskPublishDto;
 import com.caesar.entity.vo.CaesarTaskVo;
 import com.caesar.entity.vo.request.TaskPublishVo;
-import com.caesar.entity.vo.response.CaesarTaskTestCaseVo;
 import com.caesar.model.JsonResponse;
 import com.caesar.service.*;
 import com.caesar.tool.BeanConverterTools;
@@ -30,9 +29,6 @@ public class CodeReviewCenterController {
     ScheduleCenterService scheduleCenterService;
 
     @Autowired
-    TaskExecuteService taskExecuteService;
-
-    @Autowired
     PublishService publishService;
 
     @Autowired
@@ -46,12 +42,6 @@ public class CodeReviewCenterController {
             CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(publishVo.getTaskName(), publishVo.getVersion());
             if(null == currentTaskInfo){
                 return JsonResponse.fail("任务信息查询失败,请确认信息重新提交.");
-            }
-
-
-            Boolean isPassedTest = taskExecuteService.validateTaskIsPassedTest(currentTaskInfo.getId());
-            if (null == isPassedTest || !isPassedTest) {
-                return JsonResponse.fail("当前发布任务没有正确完成测试,请先完成测试后重新发布任务.");
             }
 
 
@@ -118,23 +108,6 @@ public class CodeReviewCenterController {
         if (identity == null) return JsonResponse.fail("登录状态无效");
         return JsonResponse.success(reviewService.getReviewedTasks(identity.getId(), identity.isSuperAdmin(), taskName));
     }
-
-    @GetMapping("/getSelfTestResults")
-    public JsonResponse<List<CaesarTaskTestCaseVo>> getSelfTestResults(@RequestParam int id, @RequestParam int taskId) {
-        CurrentUser.Identity identity = CurrentUser.get();
-        if (identity == null || !reviewService.canViewReview(id, taskId, identity.getId(), identity.isSuperAdmin())) {
-            return JsonResponse.fail("当前用户无权查看该任务的自测结果");
-        }
-        try {
-            Integer taskVersion = reviewService.getReviewTaskVersion(id, taskId);
-            if (taskVersion == null) return JsonResponse.fail("审核节点已处理或任务不可用");
-            return JsonResponse.success(taskExecuteService.getReviewResults(taskId, taskVersion));
-        } catch (Exception e) {
-            logger.warning("获取自测结果失败: " + e.getMessage());
-            return JsonResponse.fail("获取自测结果失败");
-        }
-    }
-
 
     @PostMapping("/submit")
     public JsonResponse<String> review(

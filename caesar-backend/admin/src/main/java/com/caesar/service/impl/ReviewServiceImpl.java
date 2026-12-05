@@ -38,16 +38,6 @@ public class ReviewServiceImpl extends ServiceImpl<TaskReviewRecordMapper, Caesa
     }
 
     @Override
-    public boolean canViewReview(int recordId, int taskId, int reviewerId, boolean superAdmin) {
-        return taskReviewRecordMapper.canViewReview(recordId, taskId, reviewerId, superAdmin) > 0;
-    }
-
-    @Override
-    public Integer getReviewTaskVersion(int recordId, int taskId) {
-        return taskReviewRecordMapper.getReviewTaskVersion(recordId, taskId);
-    }
-
-    @Override
     public Boolean review(int id, int taskId, int reviewStatus, int reviewResult, String auditMessage, int reviewerId) {
         return taskReviewRecordMapper.review(id,taskId,reviewStatus,reviewResult,auditMessage,reviewerId);
     }

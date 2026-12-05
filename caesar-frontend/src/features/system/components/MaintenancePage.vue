@@ -43,11 +43,6 @@ const definitions = {
     columns: [{ key: 'groupName', label: '用户组' }, { key: 'serviceTag', label: '服务标识' }, { key: 'menuName', label: '任务目录' }, { key: 'menuIndex', label: '目录索引' }, { key: 'levelTag', label: '层级' }, { key: 'isTest', label: '测试目录' }],
     fields: [{ key: 'groupId', label: '用户组', type: 'select', source: 'groups' }, { key: 'serviceTag', label: '服务标识' }, { key: 'menuIndex', label: '任务目录', type: 'select', source: 'folders' }, { key: 'levelTag', label: '数据库层级' }, { key: 'isTest', label: '测试目录', type: 'switch', required: false }]
   },
-  'dqc-library': {
-    title: 'DQC 规则库', description: '管理可应用到任务的数据质量规则模板。已应用的规则不会随模板编辑自动改写。', createLabel: '新增规则', resource: 'dqc-library',
-    columns: [{ key: 'ruleCode', label: '规则编码', width: 170 }, { key: 'ruleName', label: '规则名称', width: 180 }, { key: 'category', label: '分类' }, { key: 'ruleKind', label: '类型' }, { key: 'periodUnit', label: '周期' }, { key: 'defaultThreshold', label: '默认阈值' }, { key: 'enabled', label: '状态' }],
-    fields: [{ key: 'ruleCode', label: '规则编码', lockEdit: true, placeholder: '大写字母、数字和下划线' }, { key: 'category', label: '分类' }, { key: 'ruleName', label: '规则名称' }, { key: 'description', label: '说明', type: 'textarea', rows: 2 }, { key: 'ruleKind', label: '规则类型', type: 'select', choices: [{ value: 'SQL', label: 'SQL' }, { value: 'MOM', label: '环比' }, { value: 'YOY', label: '同比' }] }, { key: 'periodUnit', label: '对比周期', type: 'select', compareOnly: true, choices: [{ value: 'day', label: '日' }, { value: 'week', label: '周' }, { value: 'month', label: '月' }] }, { key: 'sqlTemplate', label: '规则 SQL', type: 'textarea', rows: 7, help: '同环比只写一条查询，返回 current_metric、previous_metric 两列；时间窗口变量为 ${current_period_start}、${current_period_end}、${previous_period_start}、${previous_period_end}。' }, { key: 'defaultThreshold', label: '默认阈值', required: false, compareOnly: true }, { key: 'requiresColumn', label: '需要字段', type: 'switch', required: false }, { key: 'requiresPartitionColumn', label: '需要分区字段', type: 'switch', required: false }, { key: 'enabled', label: '启用', type: 'switch', required: false }]
-  },
   'review-config': {
     title: '审核配置', description: '按用户组和任务类型配置审核人。审核人必须是该组的活跃成员。', createLabel: '新增审核配置', resource: 'review-configs',
     columns: [{ key: 'groupName', label: '用户组' }, { key: 'taskType', label: '任务类型' }, { key: 'reviewerName', label: '审核人' }, { key: 'reviewDesc', label: '审核说明', width: 250 }, { key: 'updateTime', label: '更新时间', width: 180 }],
@@ -67,7 +62,7 @@ export default {
   computed: {
     config() { return definitions[this.kind]; },
     filteredRows() { const q = this.keyword.toLocaleLowerCase(); return this.rows.filter(row => !q || Object.values(row).some(value => String(value == null ? '' : value).toLocaleLowerCase().includes(q))); },
-    formFields() { return this.config.fields.filter(field => !field.compareOnly || this.form.ruleKind === 'MOM' || this.form.ruleKind === 'YOY'); }
+    formFields() { return this.config.fields; }
   },
   mounted() { this.load(); },
   methods: {
@@ -78,8 +73,6 @@ export default {
       if (key === 'datasourceType') return Number(row[key]) === 1 ? '测试' : '生产';
       if (key === 'isTest') return Number(row[key]) === 1 ? '是' : '否';
       if (key === 'taskType') return Number(row[key]) === 1 ? '离线任务' : '实时任务';
-      if (key === 'enabled') return Number(row[key]) === 1 ? '启用' : '停用';
-      if (key === 'periodUnit') return ({ day: '日', week: '周', month: '月' })[row[key]] || '—';
       return row[key] == null || row[key] === '' ? '—' : row[key];
     },
     fieldOptions(field) {
@@ -87,7 +80,7 @@ export default {
       const rows = (this.options[field.source] || []).filter(row => field.source !== 'users' || Number(row.groupId) === Number(this.form.groupId));
       return rows.map(row => ({ value: field.source === 'folders' ? row.menuIndex : row.id, label: field.source === 'groups' ? row.groupName : field.source === 'users' ? row.username : field.source === 'engines' ? `${row.id} · ${row.engineType}` : `${row.parentName} / ${row.menuName}` }));
     },
-    openCreate() { this.editingId = null; this.form = { datasourceType: 1, taskType: 1, ruleKind: 'SQL', periodUnit: 'day', enabled: 1, requiresColumn: 0, requiresPartitionColumn: 0, isTest: 0 }; this.dialogVisible = true; },
+    openCreate() { this.editingId = null; this.form = { datasourceType: 1, taskType: 1, isTest: 0 }; this.dialogVisible = true; },
     openEdit(row) { this.editingId = row.id; this.form = { ...row, ...(row.info || {}), password: '' }; this.dialogVisible = true; },
     canDelete() { return true; },
     async testDatasource(row) {

@@ -17,7 +17,7 @@ import MaintenancePage from './MaintenancePage.vue';
 export default {
   name: 'SystemManagerMain', components: { UserPage, UserGroupPage, RolePage, TaskTemplatePage, MaintenancePage },
   props: { selection: { type: String, default: '' }, menus: { type: Array, default: () => [] } },
-  data() { return { maintenanceKeys: ['datasource', 'directory-mapping', 'dqc-library', 'review-config'] }; },
+  data() { return { maintenanceKeys: ['datasource', 'directory-mapping', 'review-config'] }; },
   computed: { registered() { return this.menus.some(item => item.menuIndex === this.selection); } }
 };
 </script>

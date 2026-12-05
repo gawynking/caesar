@@ -8,7 +8,6 @@
             <span>{{ item.version }}</span><span v-if="showVersionStatus" class="version-option-meta">{{ versionStatus(item) }}</span>
           </el-option>
         </el-select>
-        <el-button v-if="allowCompare" size="mini" plain icon="el-icon-copy-document" :disabled="versions.length < 2 || busy" @click="$emit('compare')">版本比对</el-button>
       </span>
       <span class="main-code-editor-menu-right">
         <el-select v-model="testPeriod" size="mini" class="test-period-select" :disabled="busy" aria-label="测试执行周期">
@@ -62,7 +61,6 @@ export default {
     maximized: { type: Boolean, default: false },
     realtime: { type: Boolean, default: false },
     status: { type: String, default: '' },
-    allowCompare: { type: Boolean, default: false },
     showVersionStatus: { type: Boolean, default: false },
     canEdit: { type: Boolean, default: true },
     canSave: { type: Boolean, default: false },

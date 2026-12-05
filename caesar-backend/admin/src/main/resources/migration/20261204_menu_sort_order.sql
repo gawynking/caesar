@@ -10,7 +10,7 @@ UPDATE caesar_menu SET sort_order = CASE menu_index
     WHEN 'offline-ods' THEN 100 WHEN 'offline-dw' THEN 200 WHEN 'offline-ads' THEN 300
     WHEN 'realtime-ods' THEN 100 WHEN 'realtime-dw' THEN 200 WHEN 'realtime-ads' THEN 300
     WHEN 'user-group' THEN 100 WHEN 'user-info' THEN 200 WHEN 'role-management' THEN 300
-    WHEN 'review-config' THEN 400 WHEN 'dqc-library' THEN 500
+    WHEN 'review-config' THEN 400
     WHEN 'directory-mapping' THEN 600 WHEN 'datasource' THEN 700
     ELSE 1000 END
 WHERE @menu_sort_exists=0;

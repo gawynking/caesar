@@ -1,6 +1,6 @@
 # Caesar Frontend
 
-Caesar 前端负责任务开发、调度配置、任务运维和系统管理界面。项目使用 Vue 2、Vue Router 3、Element UI、Axios 和 Monaco Editor。
+Caesar 前端负责任务开发、调度配置和系统管理界面。项目使用 Vue 2、Vue Router 3、Element UI、Axios 和 Monaco Editor。
 
 ## 源码结构
 
@@ -17,7 +17,7 @@ src/
 └── assets/              # 全局样式及品牌资源
 ```
 
-页面和业务 API 按 feature 放置；跨模块复用的网络层、代码编辑器和比对组件放在 `shared`。离线与实时任务共用 `TaskCodeWorkspace`、版本比对弹窗和代码比对组件，分别保留各自的调度及实时运行配置。
+页面和业务 API 按 feature 放置；跨模块复用的网络层、代码编辑器和代码比对组件放在 `shared`。离线与实时任务共用 `TaskCodeWorkspace`，分别保留各自的调度及实时运行配置。
 
 ## 路由与工作区
 
@@ -34,7 +34,7 @@ src/
 
 组件通过 `features/*/services` 调用后端 API，所有请求共用 `src/shared/api/http.js`。请求层集中配置 API 地址、默认 30 秒超时和 Bearer token；长时间任务执行接口单独延长超时。业务服务负责维护接口路径和 HTTP 方法，组件使用后端 `JsonResponse` 的 `data.items` 结果。
 
-任务、版本、运行选项、测试结果、回刷进度、监控规则及系统管理记录均由后端提供。前端负责表单交互、显示和临时页面状态，不生成业务记录或回刷进度。实时运行参数由后端接口解析和写回任务脚本；内置参数示例也由后端计算并返回。
+任务、版本、运行选项及系统管理记录均由后端提供。前端负责表单交互、显示和临时页面状态。实时运行参数由后端接口解析和写回任务脚本；内置参数示例也由后端计算并返回。
 
 可通过 `VUE_APP_API_BASE_URL` 配置 API 基地址；默认值为 `/caesar`。
 
@@ -58,5 +58,5 @@ npm run build
 ## 当前技术边界
 
 - 项目仍基于 Vue 2 和 Vue CLI 4，尚未迁移 Vue 3。
-- 任务工作台主组件负责组合多个页签和任务状态；编辑器、版本比对及各业务面板已拆分复用。
+- 任务工作台主组件负责组合任务页签和状态；代码编辑器为独立组件。
 - Monaco Editor 与 vendors 构建资源较大；后续可评估路由级拆分和编辑器按需加载。

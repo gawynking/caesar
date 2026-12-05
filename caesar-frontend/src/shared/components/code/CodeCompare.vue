@@ -6,7 +6,7 @@
       <div class="compare-side compare-side-new"><span class="compare-dot new-dot"></span><div><strong>{{ newLabel }}</strong><small>{{ newVersionLabel }}</small></div></div>
     </header>
     <div ref="diffHost" class="compare-editor"></div>
-    <footer class="compare-legend"><span><i class="legend-added"></i>新增</span><span><i class="legend-removed"></i>删除</span><span class="compare-language">{{ language.toUpperCase() }} · 只读版本比对</span></footer>
+    <footer class="compare-legend"><span><i class="legend-added"></i>新增</span><span><i class="legend-removed"></i>删除</span><span class="compare-language">{{ language.toUpperCase() }} · 只读代码差异</span></footer>
   </section>
 </template>
 

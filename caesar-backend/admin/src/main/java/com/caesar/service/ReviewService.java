@@ -18,10 +18,6 @@ public interface ReviewService extends IService<CaesarTaskReviewRecord> {
 
     boolean canReview(int recordId, int taskId, int reviewerId, boolean superAdmin);
 
-    boolean canViewReview(int recordId, int taskId, int reviewerId, boolean superAdmin);
-
-    Integer getReviewTaskVersion(int recordId, int taskId);
-
     Boolean review(int id,int taskId, int reviewStatus,int reviewResult, String auditMessage, int reviewerId);
 
     Boolean validateTaskReviewing(int taskId);

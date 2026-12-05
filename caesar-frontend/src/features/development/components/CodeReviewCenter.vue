@@ -25,26 +25,10 @@
       <el-table-column prop="createTime" label="提交时间" width="180" />
       <el-table-column label="操作" width="190" align="right" fixed="right">
         <template slot-scope="scope">
-          <el-button type="text" @click="viewSelfTests(scope.row)">自测结果</el-button>
           <el-button v-if="listType === 'pending'" type="text" @click="openReview(scope.row)">代码审核</el-button>
         </template>
       </el-table-column>
     </el-table>
-
-    <el-dialog :title="testDialogTitle" :visible.sync="testsDialogVisible" width="820px" append-to-body>
-      <el-table v-loading="testsLoading" :data="selfTestResults" max-height="520" empty-text="该版本暂无自测记录">
-        <el-table-column type="expand">
-          <template slot-scope="scope"><pre class="test-code">{{ scope.row.testCode || '未保存测试 SQL' }}</pre></template>
-        </el-table-column>
-        <el-table-column prop="username" label="提交人" width="130" />
-        <el-table-column prop="testResult" label="结果" width="110">
-          <template slot-scope="scope"><el-tag size="mini" :type="testResultType(scope.row.testResult)">{{ testResultLabel(scope.row.testResult) }}</el-tag></template>
-        </el-table-column>
-        <el-table-column prop="auditMessage" label="测试说明" min-width="240" show-overflow-tooltip />
-        <el-table-column prop="createTime" label="提交时间" width="180" />
-      </el-table>
-      <span slot="footer"><el-button @click="testsDialogVisible = false">关闭</el-button></span>
-    </el-dialog>
 
     <el-dialog title="代码审核" :visible.sync="dialogVisible" width="94%" top="3vh" custom-class="review-dialog" @closed="resetReview">
       <div class="review-content">
@@ -72,15 +56,11 @@ export default {
   data() {
     return {
       loading: false,
-      testsLoading: false,
       submitting: false,
       dialogVisible: false,
-      testsDialogVisible: false,
       taskKeyword: '',
       listType: 'pending',
       reviewTasks: [],
-      selfTestResults: [],
-      testTask: null,
       activeReview: null,
       oldCode: '',
       newCode: '',
@@ -88,9 +68,6 @@ export default {
       newVersion: '',
       reviewForm: { auditMessage: '' }
     };
-  },
-  computed: {
-    testDialogTitle() { return this.testTask ? `自测结果 · ${this.testTask.taskName} · V${this.testTask.version}` : '自测结果'; }
   },
   created() { this.fetchReviewTasks(); },
   methods: {
@@ -103,20 +80,6 @@ export default {
         this.reviewTasks = response.data.data.items || [];
       } catch (error) { this.$message.error(error.message || '待审核列表加载失败'); }
       finally { this.loading = false; }
-    },
-    testResultLabel(result) { return ({ 0: '处理中', 1: '通过', 2: '未通过' })[result] || '未知'; },
-    testResultType(result) { return ({ 0: 'warning', 1: 'success', 2: 'danger' })[result] || 'info'; },
-    async viewSelfTests(task) {
-      this.testTask = task;
-      this.selfTestResults = [];
-      this.testsDialogVisible = true;
-      this.testsLoading = true;
-      try {
-        const response = await reviewApi.getSelfTests({ id: task.id, taskId: task.taskId });
-        if (!response.data || response.data.status !== 'success') throw new Error(response.data && response.data.message || '自测结果加载失败');
-        this.selfTestResults = response.data.data.items || [];
-      } catch (error) { this.$message.error(error.message || '自测结果加载失败'); }
-      finally { this.testsLoading = false; }
     },
     openReview(task) {
       this.activeReview = task;
@@ -156,7 +119,6 @@ export default {
 .review-actions { display: flex; align-items: center; gap: 9px; }
 .review-actions .el-input { width: 250px; }
 .review-table { width: 100%; border-radius: 8px; }
-.test-code { max-height: 280px; overflow: auto; margin: 0; padding: 12px; color: #334155; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; white-space: pre-wrap; word-break: break-word; }
 .review-content { height: min(76vh, 900px); min-height: 440px; display: flex; flex-direction: column; gap: 14px; }
 .review-diff { flex: 1; min-height: 0; }
 .review-form { flex: 0 0 auto; }

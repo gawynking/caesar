@@ -1,7 +1,6 @@
 package com.caesar.controller;
 
 import com.alibaba.fastjson.JSONObject;
-import com.caesar.entity.CaesarTaskExecutePlan;
 import com.caesar.entity.CaesarTaskExecuteRecord;
 import com.caesar.entity.dto.CaesarGroupServiceDto;
 import com.caesar.entity.dto.CaesarTaskDto;
@@ -12,7 +11,6 @@ import com.caesar.entity.vo.CaesarTaskParameterVo;
 import com.caesar.entity.vo.CaesarTaskVo;
 import com.caesar.entity.vo.request.AddTaskVo;
 import com.caesar.entity.vo.request.TaskExecuteVo;
-import com.caesar.entity.vo.request.TaskRefreshVo;
 import com.caesar.entity.vo.response.CaesarTaskVersionVo;
 import com.caesar.entity.vo.response.MenuDbs;
 import com.caesar.entity.vo.response.ScheduleInfoVo;
@@ -23,24 +21,19 @@ import com.caesar.model.JsonResponse;
 import com.caesar.model.MenuModel;
 import com.caesar.model.MenuNode;
 import com.caesar.model.code.TemplateUtils;
-import com.caesar.model.code.enums.DatePeriod;
 import com.caesar.service.*;
 import com.caesar.tool.BeanConverterTools;
-import com.caesar.util.DateUtils;
 import com.caesar.util.HashUtils;
-import com.caesar.util.JSONUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.ArrayList;
-import java.util.Date;
 import java.util.List;
 import java.util.Map;
 import java.util.LinkedHashMap;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.logging.Logger;
 import com.caesar.security.CurrentUser;
 
 
@@ -48,7 +41,6 @@ import com.caesar.security.CurrentUser;
 @RequestMapping("/develop")
 public class DevelopCenterController {
 
-    private static final Logger logger = Logger.getLogger(DevelopCenterController.class.getName());
 
     @GetMapping("/getRealtimeConfigOptions")
     public JsonResponse<Map<String, Object>> getRealtimeConfigOptions() {
@@ -483,57 +475,6 @@ public class DevelopCenterController {
     }
 
 
-    @PostMapping("/refresh")
-    public JsonResponse<Map<String, Object>> refresh(@RequestBody TaskRefreshVo taskRefreshVo) {
-        try {
-            if (taskRefreshVo == null || taskRefreshVo.getTaskName() == null || taskRefreshVo.getStartDate() == null || taskRefreshVo.getEndDate() == null) {
-                return JsonResponse.fail("回刷任务信息不完整");
-            }
-            String period = taskRefreshVo.getPeriod() == null ? "" : taskRefreshVo.getPeriod().toLowerCase();
-            if (!"day".equals(period) && !"week".equals(period) && !"month".equals(period)) return JsonResponse.fail("回刷周期必须选择day、week或者month");
-            CaesarTaskVo currentTaskInfo = developCenterService.getCurrentTaskInfoWithVersion(taskRefreshVo.getTaskName(), taskRefreshVo.getVersion());
-            if (currentTaskInfo == null) return JsonResponse.fail("任务版本不存在");
-
-            Date startDate = DateUtils.dateParse(taskRefreshVo.getStartDate(), "yyyy-MM-dd");
-            Date endDate = DateUtils.dateParse(taskRefreshVo.getEndDate(), "yyyy-MM-dd");
-            if (DateUtils.dateCompare(startDate, endDate) > 0) return JsonResponse.fail("开始日期不能晚于结束日期");
-
-            String planUuid = UUID.randomUUID().toString().replaceAll("-", "").toLowerCase();
-            int userId = userManagerService.getUserIdFromUserName(taskRefreshVo.getUsername());
-            List<CaesarTaskExecuteRecordDto> records = new ArrayList<>();
-            Date cursor = startDate;
-            while (DateUtils.dateCompare(cursor, endDate) <= 0) {
-                CaesarTaskExecuteRecordDto record = new CaesarTaskExecuteRecordDto();
-                JSONObject parameters = JSONUtils.getJSONObjectFromMap(TemplateUtils.generalRefreshParameter(DatePeriod.fromKey(period), cursor));
-                record.setPlanUuid(planUuid);
-                record.setUuid(UUID.randomUUID().toString().replaceAll("-", "").toLowerCase());
-                record.setTaskName(taskRefreshVo.getTaskName());
-                record.setParameter(parameters.toJSONString());
-                record.setTaskId(currentTaskInfo.getId());
-                record.setEnvironment(taskRefreshVo.getEnvironment());
-                record.setPeriod(period);
-                record.setUserId(userId);
-                records.add(record);
-                cursor = "day".equals(period) ? DateUtils.dateAdd(cursor, 1, false) : "week".equals(period) ? DateUtils.dateAdd(cursor, 7, false) : DateUtils.addMonth(cursor, 1);
-            }
-
-            CaesarTaskExecutePlan plan = BeanConverterTools.convert(taskRefreshVo, CaesarTaskExecutePlan.class);
-            plan.setUuid(planUuid);
-            plan.setTaskId(currentTaskInfo.getId());
-            plan.setTaskVersion(taskRefreshVo.getVersion());
-            plan.setStatus(1);
-            taskExecuteService.saveExecutePlan(plan);
-            if (!taskExecuteService.refresh(records)) return JsonResponse.fail("回刷任务未能进入执行队列");
-
-            Map<String, Object> result = new java.util.LinkedHashMap<>();
-            result.put("uuid", planUuid);
-            result.put("totalCount", records.size());
-            return JsonResponse.success(result);
-        } catch (Exception e) {
-            logger.warning("提交数据回刷失败: " + e.getMessage());
-            return JsonResponse.fail("提交回刷任务失败: " + e.getMessage());
-        }
-    }
 
 
 }

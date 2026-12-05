@@ -6,7 +6,6 @@ FROM caesar_menu root
 JOIN (
   SELECT 'datasource' menu_index, '数据源管理' menu_name
   UNION ALL SELECT 'directory-mapping', '目录与数据库映射'
-  UNION ALL SELECT 'dqc-library', 'DQC 规则库'
   UNION ALL SELECT 'review-config', '审核配置'
 ) entries
 WHERE root.menu_index = 'system'

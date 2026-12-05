@@ -101,20 +101,6 @@ public interface TaskReviewRecordMapper extends BaseMapper<CaesarTaskReviewRecor
     int canReview(@Param("recordId") int recordId, @Param("taskId") int taskId,
                   @Param("reviewerId") int reviewerId, @Param("superAdmin") boolean superAdmin);
 
-    @Select("select count(1) from caesar_task_review_record r join caesar_task t on t.id = r.task_id " +
-            "where r.id = #{recordId} and r.task_id = #{taskId} and t.is_deleted = 0 " +
-            "and (#{superAdmin} = 1 or (exists (select 1 from caesar_task_review_record_reviewer assigned " +
-            "where assigned.record_id = r.id and assigned.user_id = #{reviewerId}) and exists (" +
-            "select 1 from caesar_task_review_config c join caesar_user_group ug " +
-            "on ug.group_id = c.group_id and ug.user_id = #{reviewerId} " +
-            "where c.group_id = t.group_id and c.task_type = t.task_type " +
-            "and c.review_user = #{reviewerId})))")
-    int canViewReview(@Param("recordId") int recordId, @Param("taskId") int taskId,
-                      @Param("reviewerId") int reviewerId, @Param("superAdmin") boolean superAdmin);
-
-    @Select("select task_version from caesar_task_review_record where id = #{recordId} and task_id = #{taskId}")
-    Integer getReviewTaskVersion(@Param("recordId") int recordId, @Param("taskId") int taskId);
-
     @Insert({
             "<script>",
             "INSERT IGNORE INTO caesar_task_review_record_reviewer (record_id, user_id) VALUES ",

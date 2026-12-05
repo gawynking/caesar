@@ -36,7 +36,7 @@ public class RoleManagementController {
             role.put("userIds", userIds);
         }
         data.put("roles", roles);
-        data.put("menus", jdbc.queryForList("SELECT id,parent_id parentId,menu_index menuIndex,menu_name menuName,location,node_type nodeType,sort_order sortOrder FROM caesar_menu WHERE location IN (1,2) ORDER BY parent_id,sort_order,id"));
+        data.put("menus", jdbc.queryForList("SELECT id,parent_id parentId,menu_index menuIndex,menu_name menuName,location,node_type nodeType,sort_order sortOrder FROM caesar_menu WHERE location IN (1,2) AND (parent_id NOT IN (SELECT id FROM caesar_menu WHERE menu_index='system') OR menu_index IN ('user-group','user-info','role-management','review-config','directory-mapping','datasource','task-template')) ORDER BY parent_id,sort_order,id"));
         data.put("users", jdbc.queryForList("SELECT id,username,is_activated isActivated FROM caesar_user ORDER BY username"));
         return JsonResponse.success(data);
     }

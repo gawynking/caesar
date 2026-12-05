@@ -24,7 +24,7 @@
         <section v-if="isRealtimeDemo" class="realtime-workbench">
             <el-tabs value="realtime-task" type="card" closable class="realtime-tabs" @tab-remove="closeRealtimeTask">
                 <el-tab-pane :label="realtimeTask ? realtimeTask.taskName : activeTask" name="realtime-task">
-                    <el-tabs v-model="realtimeActiveTab" class="indented-tab" :class="{ 'code-tab-active': realtimeActiveTab === 'realtime-develop', 'quality-tab-active': realtimeActiveTab === 'realtime-quality' }" @tab-click="syncRealtimeConfig">
+                    <el-tabs v-model="realtimeActiveTab" class="indented-tab" :class="{ 'code-tab-active': realtimeActiveTab === 'realtime-develop' }" @tab-click="syncRealtimeConfig">
                         <el-tab-pane label="数据开发" name="realtime-develop">
                             <task-code-workspace
                                 v-model="realtimeCode"
@@ -42,33 +42,27 @@
                                 :status="realtimeStatus"
                                 :execution-log="realtimeExecutionLog"
                                 :execution-state="realtimeExecutionState"
-                                allow-compare
                                 @version-change="selectRealtimeVersion"
                                 @toggle-edit="realtimeReadOnly = !realtimeReadOnly"
                                 @save="saveRealtimeVersion"
                                 @test="testRealtimeVersion"
                                 @publish="realtimePublishDialog = true"
-                                @compare="realtimeCompareVisible = true"
                                 @toggle-maximize="toggleEditorMaximize"
                             />
                         </el-tab-pane>
                         <el-tab-pane label="实时配置" name="realtime-config">
                             <realtime-config-panel v-model="realtimeCode" :task="realtimeTask" :busy="realtimeBusy" :has-changes="realtimeHasChanges" @save="saveRealtimeVersion" />
                         </el-tab-pane>
-                        <el-tab-pane label="测试用例" name="realtime-cases"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-cases' && realtimeTask" mode="cases" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
-                        <el-tab-pane label="任务运维" name="realtime-runs"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-runs' && realtimeTask" mode="runs" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
-                        <el-tab-pane label="数据质量" name="realtime-quality"><task-workbench-panel v-if="realtimeActiveTab === 'realtime-quality' && realtimeTask" mode="quality" :task-name="realtimeTask.taskName" :version="realtimeTask.version" realtime /></el-tab-pane>
                     </el-tabs>
                 </el-tab-pane>
             </el-tabs>
-            <task-version-compare-dialog v-model="realtimeCompareVisible" :task-name="realtimeTask ? realtimeTask.taskName : activeTask" :versions="realtimeVersions" :current-version="realtimeSelectedVersion" />
             <el-dialog title="发布实时任务" :visible.sync="realtimePublishDialog" width="420px"><el-input v-model="realtimePublishReason" type="textarea" :rows="3" placeholder="填写变更说明" /><span slot="footer"><el-button @click="realtimePublishDialog = false">取消</el-button><el-button type="primary" :loading="realtimeBusy" @click="publishRealtimeVersion">提交审核</el-button></span></el-dialog>
         </section>
 
         <el-tabs v-else-if="editableTabs.length > 0" v-model="editableTabsValue" type="card" closable @tab-remove="removeTab">
             <el-tab-pane v-for="(item, index) in editableTabs" :key="item.name" :label="item.title" :name="item.name">
 
-                <el-tabs v-model="item.activeName" class="indented-tab" :class="{ 'code-tab-active': item.activeName === 'data-develop', 'quality-tab-active': item.activeName === 'task-quality' }">
+                <el-tabs v-model="item.activeName" class="indented-tab" :class="{ 'code-tab-active': item.activeName === 'data-develop' }">
                     <el-tab-pane label="数据开发" name="data-develop">
                         <task-code-workspace
                             v-model="item.dataDevelop.codeArea"
@@ -84,13 +78,11 @@
                             :can-test="!item.dataDevelop.isExecuting && !!item.dataDevelop.codeArea.trim()"
                             :can-publish="item.dataDevelop.codeArea === item.taskInfo.taskScript"
                             show-version-status
-                            allow-compare
                             @version-change="handleVersionChange"
                             @toggle-edit="handleCodeAreaEdit"
                             @save="handleCodeAreaSave"
                             @test="handleExecute('test', $event)"
                             @publish="showPublishDialog"
-                            @compare="openVersionCompare(item)"
                             @toggle-maximize="toggleEditorMaximize"
                         />
 
@@ -103,9 +95,6 @@
                     <!-- 调度模块 -->
                     <el-tab-pane label="调度配置" name="schedule-config"><task-schedule-panel :task="item" :login-user="loginUser" :active="item.activeName === 'schedule-config'" /></el-tab-pane>
 
-                    <el-tab-pane label="测试用例" name="test-cases"><task-workbench-panel v-if="item.activeName === 'test-cases'" mode="cases" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
-                    <el-tab-pane label="任务运维" name="subtask-manager"><task-workbench-panel v-if="item.activeName === 'subtask-manager'" mode="runs" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
-                    <el-tab-pane label="数据质量" name="task-quality"><task-workbench-panel v-if="item.activeName === 'task-quality'" mode="quality" :task-name="item.taskInfo.taskName" :version="item.taskInfo.version" /></el-tab-pane>
 
 
                 </el-tabs>
@@ -117,19 +106,11 @@
             <el-form :model="publishForm"><el-form-item label="变更理由"><el-input v-model="publishForm.reason" type="textarea" rows="4" /></el-form-item></el-form>
             <div slot="footer" class="dialog-footer"><el-button @click="publishDialogVisible = false">取消</el-button><el-button type="primary" @click="handlePublish">确认</el-button></div>
         </el-dialog>
-        <task-version-compare-dialog
-            v-model="versionCompareVisible"
-            :task-name="versionCompareTask ? versionCompareTask.taskInfo.taskName : ''"
-            :versions="versionCompareTask ? versionCompareTask.taskVersions : []"
-            :current-version="versionCompareTask ? versionCompareTask.defaultVersion : null"
-        />
     </div>
 </template>
 
 <script>
 import TaskCodeWorkspace from './TaskCodeWorkspace.vue';
-import TaskVersionCompareDialog from './TaskVersionCompareDialog.vue';
-import TaskWorkbenchPanel from './TaskWorkbenchPanel.vue';
 import TaskSchedulePanel from './TaskSchedulePanel.vue';
 import { developmentApi, reviewApi } from '../services/developmentApi';
 import RealtimeConfigPanel from './RealtimeConfigPanel.vue';
@@ -140,8 +121,6 @@ export default {
     props: { selectedTask: { type: String, default: '' } },
     components: {
         TaskCodeWorkspace,
-        TaskVersionCompareDialog,
-        TaskWorkbenchPanel,
         TaskSchedulePanel,
         RealtimeConfigPanel,
     },
@@ -160,13 +139,10 @@ export default {
             realtimeStatus: '',
             realtimeExecutionLog: '',
             realtimeExecutionState: '',
-            realtimeCompareVisible: false,
             realtimePublishDialog: false,
             realtimePublishReason: '',
             editableTabsValue: '',
             editableTabs: [],
-            versionCompareVisible: false,
-            versionCompareTask: null,
             publishDialogVisible: false,
             publishForm: {
                 reason: ''
@@ -453,12 +429,6 @@ export default {
             currentTab.defaultVersion = selectedVersionData.version;
             currentTab.taskInfo = selectedVersionData;
         },
-        openVersionCompare(item) {
-            const versions = (item.taskVersions || []).slice().sort((a, b) => Number(a.version) - Number(b.version));
-            if (versions.length < 2) return this.$message.info('至少需要两个已保存版本才能进行比对');
-            this.versionCompareTask = item;
-            this.versionCompareVisible = true;
-        },
         changeTextarea(code) {
             const currentTab = this.editableTabs.find(tab => tab.name === this.editableTabsValue);
             currentTab.dataDevelop.codeArea = code
@@ -598,7 +568,4 @@ export default {
 .realtime-tabs ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0;flex:1 1 auto;display:flex;flex-direction:column}
 .realtime-tabs .indented-tab{display:flex;flex-direction:column}
 .realtime-tabs .indented-tab ::v-deep > .el-tabs__content{flex:1 1 0%;height:0;min-height:0;overflow:auto}
-.indented-tab.quality-tab-active{height:100%;min-height:0;flex:1 1 auto;overflow:hidden}
-.indented-tab.quality-tab-active ::v-deep > .el-tabs__content{height:0;flex:1 1 0%;min-height:0;overflow-y:auto;overflow-x:hidden}
-.indented-tab.quality-tab-active ::v-deep > .el-tabs__content > .el-tab-pane{height:100%;min-height:0}
 </style>

@@ -10,7 +10,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.*;
 
 import javax.annotation.Resource;
-import java.math.BigDecimal;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URI;
@@ -156,55 +155,6 @@ public class SystemMaintenanceController {
         return jdbc.update("DELETE FROM caesar_group_service WHERE id=?", id) == 1 ? JsonResponse.success("目录映射已删除") : JsonResponse.fail("目录映射不存在");
     }
 
-    @GetMapping("/dqc-library")
-    public JsonResponse<List<Map<String, Object>>> dqcLibrary() {
-        return JsonResponse.success(jdbc.queryForList("SELECT id,rule_code ruleCode,category,rule_name ruleName,description,rule_kind ruleKind,period_unit periodUnit,sql_template sqlTemplate,default_threshold defaultThreshold,requires_column requiresColumn,requires_partition_column requiresPartitionColumn,enabled,create_time createTime,update_time updateTime FROM caesar_dqc_rule_library ORDER BY category,id"));
-    }
-
-    @PostMapping("/dqc-library")
-    public JsonResponse<String> createDqcRule(@RequestBody Map<String, Object> body) { return saveDqcRule(null, body); }
-
-    @PutMapping("/dqc-library/{id}")
-    public JsonResponse<String> updateDqcRule(@PathVariable long id, @RequestBody Map<String, Object> body) { return saveDqcRule(id, body); }
-
-    private JsonResponse<String> saveDqcRule(Long id, Map<String, Object> body) {
-        try {
-            String code = required(body, "ruleCode", 64);
-            if (!code.matches("[A-Z][A-Z0-9_]*")) return JsonResponse.fail("规则编码只允许大写字母、数字和下划线");
-            String category = required(body, "category", 32);
-            String name = required(body, "ruleName", 128);
-            String description = required(body, "description", 512);
-            String kind = required(body, "ruleKind", 16).toUpperCase();
-            if (!kind.equals("SQL") && !kind.equals("MOM") && !kind.equals("YOY")) return JsonResponse.fail("规则类型无效");
-            String period = optional(body, "periodUnit", 16);
-            if (period.isEmpty()) period = "day";
-            if (!period.equals("day") && !period.equals("week") && !period.equals("month")) return JsonResponse.fail("周期只能是日、周、月");
-            String sql = readOnlySql(required(body, "sqlTemplate", 65535));
-            BigDecimal threshold = decimal(body.get("defaultThreshold"));
-            if (!kind.equals("SQL") && (threshold == null || threshold.signum() < 0 || threshold.compareTo(new BigDecimal("10000")) > 0)) return JsonResponse.fail("环比和同比规则需要0到10000的变化阈值");
-            int requiresColumn = flag(body.get("requiresColumn"));
-            int requiresPartition = flag(body.get("requiresPartitionColumn"));
-            int enabled = flag(body.get("enabled"));
-            if (id == null) jdbc.update("INSERT INTO caesar_dqc_rule_library(rule_code,category,rule_name,description,rule_kind,period_unit,sql_template,default_threshold,requires_column,requires_partition_column,enabled) VALUES(?,?,?,?,?,?,?,?,?,?,?)", code, category, name, description, kind, period, sql, threshold, requiresColumn, requiresPartition, enabled);
-            else {
-                String oldCode = jdbc.queryForObject("SELECT rule_code FROM caesar_dqc_rule_library WHERE id=?", String.class, id);
-                if (!code.equals(oldCode)) return JsonResponse.fail("规则编码已被任务引用，不能修改");
-                jdbc.update("UPDATE caesar_dqc_rule_library SET category=?,rule_name=?,description=?,rule_kind=?,period_unit=?,sql_template=?,default_threshold=?,requires_column=?,requires_partition_column=?,enabled=? WHERE id=?", category, name, description, kind, period, sql, threshold, requiresColumn, requiresPartition, enabled, id);
-            }
-            return JsonResponse.success("DQC 规则已保存；已应用到任务的规则不会自动改写");
-        } catch (IllegalArgumentException e) { return JsonResponse.fail(e.getMessage()); }
-          catch (DataAccessException e) { return JsonResponse.fail("保存 DQC 规则失败，请检查编码是否重复"); }
-    }
-
-    @DeleteMapping("/dqc-library/{id}")
-    public JsonResponse<String> deleteDqcRule(@PathVariable long id) {
-        List<String> codes = jdbc.query("SELECT rule_code FROM caesar_dqc_rule_library WHERE id=?", (rs, row) -> rs.getString(1), id);
-        if (codes.isEmpty()) return JsonResponse.fail("规则不存在");
-        if (exists("SELECT COUNT(*) FROM caesar_dqc_rule WHERE library_code=?", codes.get(0))) return JsonResponse.fail("已有任务应用该规则，请先停用而非删除");
-        jdbc.update("DELETE FROM caesar_dqc_rule_library WHERE id=?", id);
-        return JsonResponse.success("DQC 规则已删除");
-    }
-
     @GetMapping("/review-configs")
     public JsonResponse<List<Map<String, Object>>> reviewConfigs() {
         return JsonResponse.success(jdbc.queryForList("SELECT c.id,c.group_id groupId,g.group_name groupName,c.task_type taskType,c.review_user reviewUser,u.username reviewerName,c.review_desc reviewDesc,c.create_time createTime,c.update_time updateTime FROM caesar_task_review_config c LEFT JOIN caesar_team_group g ON g.id=c.group_id LEFT JOIN caesar_user u ON u.id=c.review_user ORDER BY c.group_id,c.task_type,c.id"));
@@ -243,7 +193,5 @@ public class SystemMaintenanceController {
     private static String required(Map<String, Object> body, String key, int max) { String value = optional(body, key, max); if (value.isEmpty()) throw new IllegalArgumentException("请填写" + key); return value; }
     private static int number(Map<String, Object> body, String key) { try { int value = Integer.parseInt(string(body.get(key))); if (value <= 0) throw new NumberFormatException(); return value; } catch (NumberFormatException e) { throw new IllegalArgumentException(key + "无效"); } }
     private static int flag(Object value) { return "1".equals(string(value)) || "true".equalsIgnoreCase(string(value)) ? 1 : 0; }
-    private static BigDecimal decimal(Object value) { if (string(value).isEmpty()) return null; try { return new BigDecimal(string(value)); } catch (NumberFormatException e) { throw new IllegalArgumentException("阈值不是有效数字"); } }
-    private static String readOnlySql(String sql) { String normalized = string(sql); if (!(normalized.toLowerCase().startsWith("select ") || normalized.toLowerCase().startsWith("with ")) || normalized.contains(";")) throw new IllegalArgumentException("规则 SQL 必须是单条只读查询"); return normalized; }
     private static JSONObject parseInfo(Object value) { try { if (value instanceof Map) return JSON.parseObject(JSON.toJSONString(value)); JSONObject result = JSON.parseObject(string(value)); return result == null ? new JSONObject() : result; } catch (Exception e) { throw new IllegalArgumentException("数据源配置必须是 JSON 对象"); } }
 }

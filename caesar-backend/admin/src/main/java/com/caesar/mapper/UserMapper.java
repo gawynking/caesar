@@ -69,7 +69,6 @@ public interface UserMapper extends BaseMapper<CaesarUser> {
             "(select count(1) from caesar_task_review_config where review_user = #{userId}) + " +
             "(select count(1) from caesar_task_template where owner_id = #{userId}) + " +
             "(select count(1) from caesar_datasource where owner_id = #{userId}) + " +
-            "(select count(1) from caesar_task_test_case where user_id = #{userId}) + " +
             "(select count(1) from caesar_schedule_config where owner_id = #{userId}) + " +
             "(select count(1) from caesar_schedule_dependency where owner_id = #{userId})")
     int countUserReferences(int userId);

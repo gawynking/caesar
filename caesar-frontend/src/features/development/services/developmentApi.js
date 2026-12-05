@@ -17,8 +17,7 @@ export const developmentApi = {
   getTaskVersions(taskName, currentVersion) { return http.get('/develop/getTaskVersions', { params: { taskName, currentVersion } }); },
   getUserId(userName) { return http.get('/user/getUserIdFromUsername', { params: { userName } }); },
   saveTask(payload) { return http.post('/develop/saveTask', payload); },
-  execute(payload) { return http.post('/develop/execute', payload, { timeout: 1800000 }); },
-  refresh(payload) { return http.post('/develop/refresh', payload); }
+  execute(payload) { return http.post('/develop/execute', payload, { timeout: 1800000 }); }
 };
 
 export const schedulerApi = {

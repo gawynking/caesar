@@ -35,6 +35,11 @@ public class MenuManagerController {
     @GetMapping("/navigation")
     public JsonResponse<List<CaesarMenu>> navigation() {
         List<CaesarMenu> all = menuManagerService.listNavigationMenus();
+        CaesarMenu system = all.stream().filter(menu -> "system".equals(menu.getMenuIndex())).findFirst().orElse(null);
+        if (system != null) {
+            Set<String> supported = new HashSet<>(java.util.Arrays.asList("user-group", "user-info", "role-management", "review-config", "directory-mapping", "datasource", "task-template"));
+            all.removeIf(menu -> menu.getParentId() == system.getId() && !supported.contains(menu.getMenuIndex()));
+        }
         CurrentUser.Identity user = CurrentUser.get();
         if (user == null || user.isSuperAdmin()) return JsonResponse.success(all);
         Set<Integer> visible = new HashSet<>(jdbc.queryForList(
